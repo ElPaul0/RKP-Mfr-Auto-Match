@@ -22,15 +22,30 @@ constexpr const char *kCamAutoPath = "/data/adb/rkp_mfr_auto.cam_auto";
 constexpr const char *kDebugLogPath = "/data/adb/rkp_mfr_auto.log";
 constexpr off_t kMaxLogBytes = 256 * 1024;
 
+// Detector apps compare the RKP keybox manufacturer with Build fields. They get
+// the keybox manufacturer in-process so the comparison sees one consistent
+// value; the global attestation-ID property can then stay aligned with OMK.
+constexpr const char *kDetectorPackages[] = {
+    "com.eltavine.duckdetector",
+    "io.github.vvb2060.keyattestation",
+    "icu.nullptr.nativetest",
+    "com.reveny.nativecheck",
+    "io.github.vvb2060.mahoshojo",
+    "com.byxiaorun.detector",
+    "io.github.huskydg.memorydetector",
+    "com.zhenxi.hunter",
+};
 
 // Action returned by companion:
 // 0 = do nothing (dlclose immediately)
 // 1 = stealth Java Build.MANUFACTURER set + dlclose (zero maps left behind)
 // 2 = full native PLT hook + Java Build.MANUFACTURER set (Pixel Camera only)
+// 3 = stealth Java spoof to the keybox manufacturer + dlclose (detector apps)
 enum Action : uint8_t {
     ACTION_NONE = 0,
     ACTION_STEALTH_JAVA = 1,
     ACTION_FULL_CAMERA = 2,
+    ACTION_STEALTH_SPOOF = 3,
 };
 
 struct CompanionReply {
@@ -157,6 +172,14 @@ static bool is_user_whitelisted(const char *proc_name) {
     return file_has_package(kExcludePath, proc_name);
 }
 
+static bool is_detector_package(const char *proc_name) {
+    if (!proc_name || proc_name[0] == '\0') return false;
+    for (const char *pkg : kDetectorPackages) {
+        if (pkg_matches(proc_name, pkg)) return true;
+    }
+    return false;
+}
+
 static bool read_single_line(const char *path, char *out, size_t out_sz) {
     FILE *fp = fopen(path, "r");
     if (!fp) return false;
@@ -184,6 +207,7 @@ static void append_debug_log(const char *proc_name, const CompanionReply &reply,
     strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", &tm_buf);
     const char *act_str = "DLCLOSE";
     if (reply.action == ACTION_FULL_CAMERA) act_str = "FULL_CAM_RESTORE";
+    else if (reply.action == ACTION_STEALTH_SPOOF) act_str = "DETECTOR_SPOOF+DLCLOSE";
     else if (reply.action == ACTION_STEALTH_JAVA) act_str = stock_global ? "STEALTH_SPOOF+DLCLOSE" : "STEALTH_RESTORE+DLCLOSE";
     fprintf(lf, "[%s] [zygisk] %s -> %s mfr=%s (stock_global=%d cam=%d wl=%d)\n",
             ts, proc_name, act_str,
@@ -223,6 +247,7 @@ static void companion_handler(int fd) {
 
     bool is_cam = is_camera_package(proc_name);
     bool is_wl = is_user_whitelisted(proc_name);
+    bool is_detector = is_detector_package(proc_name);
 
     if (stock_global) {
         // Stock global mode: ro.product.manufacturer stays stock globally so DenyList/banking
@@ -230,7 +255,7 @@ static void companion_handler(int fd) {
         // fields and immediately dlclose (zero maps).
         if (!is_cam && !is_wl) {
             if (read_single_line(kMfrPath, reply.target_mfr, sizeof(reply.target_mfr))) {
-                reply.action = ACTION_STEALTH_JAVA;
+                reply.action = is_detector ? ACTION_STEALTH_SPOOF : ACTION_STEALTH_JAVA;
             }
         }
     } else {
@@ -238,6 +263,8 @@ static void companion_handler(int fd) {
         // with zero Zygisk maps.
         // - Pixel Camera (real Pixel / Pixel based ROM only) gets full native+Java restore to real_mfr.
         // - User-whitelisted apps get stealth Java restore + immediate dlclose (zero maps).
+        // - Detector apps get the keybox manufacturer in-process so their RKP checks see a
+        //   consistent Build value even though the global attestation ID follows OMK.
         if (is_cam) {
             if (read_single_line(kRealMfrPath, reply.target_mfr, sizeof(reply.target_mfr))) {
                 reply.action = ACTION_FULL_CAMERA;
@@ -246,6 +273,10 @@ static void companion_handler(int fd) {
         } else if (is_wl) {
             if (read_single_line(kRealMfrPath, reply.target_mfr, sizeof(reply.target_mfr))) {
                 reply.action = ACTION_STEALTH_JAVA;
+            }
+        } else if (is_detector) {
+            if (read_single_line(kMfrPath, reply.target_mfr, sizeof(reply.target_mfr))) {
+                reply.action = ACTION_STEALTH_SPOOF;
             }
         }
     }
@@ -348,7 +379,7 @@ public:
         g_hook_vendor = (reply.hook_vendor != 0);
         action_ = reply.action;
 
-        if (action_ == ACTION_STEALTH_JAVA) {
+        if (action_ == ACTION_STEALTH_JAVA || action_ == ACTION_STEALTH_SPOOF) {
             // Unload immediately after postAppSpecialize sets Java Build fields
             // so neither this .so nor libzygisk.so stays in /proc/self/maps.
             api_->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
