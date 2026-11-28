@@ -422,6 +422,19 @@ valid_mfr() {
   return 0
 }
 
+# Manufacturer that Oh My Keymint expects for attestation IDs. OMK validates the
+# IDs requested by keystore2 (taken from ro.product.*_for_attestation) against
+# config.toml [device], so this value must follow OMK instead of the keybox.
+omk_attest_manufacturer() {
+  cfg="/data/misc/keystore/omk/config.toml"
+  [ -f "$cfg" ] || return 1
+  awk -F'"' '
+    /^[ \t]*\[device\][ \t]*$/ { d = 1; next }
+    /^[ \t]*\[/ { d = 0 }
+    d && /^[ \t]*manufacturer[ \t]*=/ { print $2; exit }
+  ' "$cfg" 2>/dev/null
+}
+
 # Variant of the shared tricky_store id (TrickyStore, OSS, TEESimulator-RS).
 ks_tricky_variant() {
   d="$1"
@@ -735,6 +748,24 @@ if [ -n "$TEESIM_MFR_OVERRIDE" ] && [ -n "$MFR" ]; then
   esac
 fi
 
+# The keybox manufacturer drives the global prop, but Oh My Keymint validates
+# attestation IDs against its own config.toml. Sending the keybox manufacturer
+# there makes keygen fail with CANNOT_ATTEST_IDS and breaks Play Integrity, so
+# the attestation ID property follows OMK's configured identity instead.
+ATTEST_MFR="$MFR"
+if [ -n "$MFR" ]; then
+  case "$KB_OWNER" in
+    "Oh My Keymint"*|"OhMyKeymint"*)
+      OMK_ATTEST_MFR=$(omk_attest_manufacturer)
+      if [ -n "$OMK_ATTEST_MFR" ]; then
+        ATTEST_MFR="$OMK_ATTEST_MFR"
+        dlog "omk: attestation ID manufacturer=$OMK_ATTEST_MFR from config.toml (keybox map[3]=$MFR)"
+      fi
+      ;;
+  esac
+fi
+[ -n "$ATTEST_MFR" ] || ATTEST_MFR="$MFR"
+
 detect_apps() {
   PKGS=$(pm list packages 2>/dev/null | sed 's/^package://')
   [ -z "$PKGS" ] && return
@@ -941,6 +972,7 @@ emit_diag_log() {
     echo "KEYBOX_PATH=${KB:-none}"
     echo "IS_RKP=$IS_RKP"
     echo "RKP_MFR=${MFR:-none}"
+    echo "ATTEST_MFR=${ATTEST_MFR:-none}"
     echo "RKP_MFRS=${RKP_MFRS:-none}"
     echo "WARNINGS=${WARNINGS:-none}"
     echo "REAL_MFR=$(head -n 1 "$REAL_MFR_FILE" 2>/dev/null)"
@@ -979,8 +1011,10 @@ emit_diag_log() {
     if [ -n "$CF" ]; then printf '%s\n' "$CF"; else echo "(none found)"; fi
     if [ "$IS_RKP" = "1" ] && [ -n "$MFR" ] && [ -n "$RP" ]; then
       for cp in ro.product.manufacturer ro.product.manufacturer_for_attestation; do
+        want="$MFR"
+        [ "$cp" = "ro.product.manufacturer_for_attestation" ] && want="${ATTEST_MFR:-$MFR}"
         cv=$(getprop "$cp" 2>/dev/null)
-        [ "$cv" != "$MFR" ] && echo "MISMATCH: $cp is '$cv' but should be '$MFR' (changed after us, or reboot pending)"
+        [ "$cv" != "$want" ] && echo "MISMATCH: $cp is '$cv' but should be '$want' (changed after us, or reboot pending)"
       done
     fi
     echo ""
@@ -1098,7 +1132,7 @@ if [ "$1" = "--issue-info" ]; then
   echo "KEYSTORE_MODULE=${KB_OWNER:-${KS_PRIMARY:-none}}"
   echo "KEYSTORE_MODULES=${KS_MODULES:-none}"
   echo "KEYBOX_PATH=${KB:-none}"
-  echo "IS_RKP=$IS_RKP RKP_MFR=${MFR:-none} RKP_MFRS=${RKP_MFRS:-none}"
+  echo "IS_RKP=$IS_RKP RKP_MFR=${MFR:-none} ATTEST_MFR=${ATTEST_MFR:-none} RKP_MFRS=${RKP_MFRS:-none}"
   echo "WARNINGS=${WARNINGS:-none}"
   echo "REAL_MFR=$(head -n 1 "$REAL_MFR_FILE" 2>/dev/null)"
   echo "CUR_MFR=$(getprop ro.product.manufacturer 2>/dev/null)"
@@ -1113,8 +1147,10 @@ if [ "$1" = "--issue-info" ]; then
   fi
   if [ "$IS_RKP" = "1" ] && [ -n "$MFR" ] && [ -n "$RP" ]; then
     for cp in ro.product.manufacturer ro.product.manufacturer_for_attestation; do
+      want="$MFR"
+      [ "$cp" = "ro.product.manufacturer_for_attestation" ] && want="${ATTEST_MFR:-$MFR}"
       cv=$(getprop "$cp" 2>/dev/null)
-      [ "$cv" != "$MFR" ] && echo "MISMATCH: $cp='$cv' expected='$MFR'"
+      [ "$cv" != "$want" ] && echo "MISMATCH: $cp='$cv' expected='$want'"
     done
   fi
   if [ -s "$CAM_AUTO_FILE" ]; then
@@ -1293,6 +1329,7 @@ if [ "$1" = "--keybox" ]; then
   echo "KEYBOX_OWNER=$KB_OWNER"
   echo "IS_RKP=$IS_RKP"
   echo "RKP_MFR=$MFR"
+  echo "ATTEST_MFR=$ATTEST_MFR"
   echo "RKP_MFRS=$RKP_MFRS"
   echo "WARNINGS=$WARNINGS"
   exit 0
@@ -1319,8 +1356,10 @@ if [ "$1" = "--status" ]; then
   PROP_MISMATCH=""
   if [ "$IS_RKP" = "1" ] && [ -n "$MFR" ] && [ -n "$RP" ] && [ "$PENDING_REBOOT" = "0" ]; then
     for cp in ro.product.manufacturer ro.product.manufacturer_for_attestation; do
+      want="$MFR"
+      [ "$cp" = "ro.product.manufacturer_for_attestation" ] && want="${ATTEST_MFR:-$MFR}"
       cv=$(getprop "$cp" 2>/dev/null)
-      [ "$cv" != "$MFR" ] && PROP_MISMATCH="${PROP_MISMATCH}${cp}=${cv};"
+      [ "$cv" != "$want" ] && PROP_MISMATCH="${PROP_MISMATCH}${cp}=${cv};"
     done
   fi
   [ -n "$CF" ] && dlog "conflicts: $CF_ONE"
@@ -1330,6 +1369,7 @@ if [ "$1" = "--status" ]; then
   echo "KEYBOX_PATH=$KB"
   echo "IS_RKP=$IS_RKP"
   echo "RKP_MFR=$MFR"
+  echo "ATTEST_MFR=$ATTEST_MFR"
   echo "CUR_MFR=$(getprop ro.product.manufacturer 2>/dev/null)"
   echo "CUR_VENDOR_MFR=$(getprop ro.product.vendor.manufacturer 2>/dev/null)"
   echo "CUR_ATTEST_MFR=$(getprop ro.product.manufacturer_for_attestation 2>/dev/null)"
@@ -1365,6 +1405,7 @@ if [ "$1" = "--dry-run" ]; then
   echo "Keybox: ${KB:-none}"
   echo "RKP keybox: $IS_RKP"
   echo "Detected RKP map[3]: ${MFR:-none}"
+  echo "Attestation ID manufacturer: ${ATTEST_MFR:-none}"
   echo "Other RKP manufacturers: ${RKP_MFRS:-none}"
   echo "Warnings: ${WARNINGS:-none}"
   echo "Spoof vendor manufacturer: $SPOOF_VENDOR_MFR"
@@ -1445,7 +1486,7 @@ if [ -n "$RP" ]; then
     [ "$CUR_M" != "$MFR" ] && "$RP" -n ro.product.manufacturer "$MFR"
   fi
   CUR_A=$(getprop ro.product.manufacturer_for_attestation 2>/dev/null)
-  [ "$CUR_A" != "$MFR" ] && "$RP" -n ro.product.manufacturer_for_attestation "$MFR"
+  [ "$CUR_A" != "$ATTEST_MFR" ] && "$RP" -n ro.product.manufacturer_for_attestation "$ATTEST_MFR"
   if [ "$SPOOF_VENDOR_MFR" = "1" ]; then
     CUR_V=$(getprop ro.product.vendor.manufacturer 2>/dev/null)
     [ "$CUR_V" != "$MFR" ] && "$RP" -n ro.product.vendor.manufacturer "$MFR"
@@ -1454,7 +1495,7 @@ fi
 
 update_module_desc
 
-dlog "apply mode=${1:-boot} zygisk=${ZYGISK_BACKEND:-missing} kb=$KB mfr=$MFR real_mfr=${REAL_MFR:-none} rp=${RP:-none} vendor=$SPOOF_VENDOR_MFR stock_global=$STOCK_GLOBAL_MFR"
+dlog "apply mode=${1:-boot} zygisk=${ZYGISK_BACKEND:-missing} kb=$KB mfr=$MFR attest_mfr=$ATTEST_MFR real_mfr=${REAL_MFR:-none} rp=${RP:-none} vendor=$SPOOF_VENDOR_MFR stock_global=$STOCK_GLOBAL_MFR"
 
 if [ "$1" = "--hot-apply" ]; then
   detect_pixel_camera
