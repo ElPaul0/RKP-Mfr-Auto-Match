@@ -40,6 +40,8 @@
 - **用户白名单应用**：在 WebUI **应用** 页开启的应用（保存在 `/data/adb/rkp_mfr_auto.exclude`）会通过隐蔽的 Java `Build.MANUFACTURER` 恢复，并立即调用 `DLCLOSE_MODULE_LIBRARY`，因此 `/proc/self/maps` 中不会残留常驻的 PLT hook 或 `.so` 映射。
 - 在 KSU / APatch / Magisk 模块页面更新描述，显示检测到的密钥库模块、Zygisk 后端和 RKP 状态。
 
+使用 **Oh My Keymint** 时，认证 ID 属性（`ro.product.manufacturer_for_attestation`）会对齐 OMK `config.toml [device] manufacturer`，而不是 keybox 的 `map[3]`。OMK 会用该文件校验 keystore2 请求的认证 ID；如果发送 keybox 厂商，密钥生成会以 `CANNOT_ATTEST_IDS` 失败，Play Integrity 掉到 BASIC。全局 `ro.product.manufacturer` 仍然跟随 `map[3]`，两者不一致时 WebUI 会同时显示并给出说明。
+
 如果密钥库不是 RKP（没有 `map[3]`），或手机已经匹配，则不会修改任何内容。
 
 ## 安装与热安装

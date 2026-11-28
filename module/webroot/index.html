@@ -751,6 +751,10 @@
           <span class="kv-val" id="kbMfr">-</span>
         </div>
         <div class="kv-row">
+          <span class="kv-key" data-i18n="kv.attestMfr">Attestation ID manufacturer</span>
+          <span class="kv-val" id="attestMfrVal">-</span>
+        </div>
+        <div class="kv-row">
           <span class="kv-key" data-i18n="kv.zygisk">Zygisk backend</span>
           <span class="kv-val" id="zygiskVal">-</span>
         </div>
@@ -762,6 +766,7 @@
           <span class="kv-key" data-i18n="kv.path">Path</span>
           <span class="kv-val" id="kbPath">-</span>
         </div>
+        <div id="attestNote" class="setting-desc" style="display:none;margin-top:10px;"></div>
       </div>
 
       <div class="card" id="appsCard">
@@ -1017,6 +1022,8 @@
       "card.log": "Last Boot / Apply Log",
       "kv.keyboxType": "Keybox type",
       "kv.rkpMfr": "RKP map[3]",
+      "kv.attestMfr": "Attestation ID manufacturer",
+      "attest.note": "Oh My Keymint validates attestation IDs against config.toml, so this stays {attest} while the keybox manufacturer is {mfr}. This keeps key generation and Play Integrity working.",
       "kv.zygisk": "Zygisk backend",
       "kv.keystoreModule": "Keystore module",
       "kv.path": "Path",
@@ -1161,6 +1168,8 @@
       "card.log": "上次启动 / 应用日志",
       "kv.keyboxType": "密钥库类型",
       "kv.rkpMfr": "RKP map[3]",
+      "kv.attestMfr": "认证 ID 厂商",
+      "attest.note": "Oh My Keymint 会用 config.toml 校验认证 ID，因此这里保持 {attest}，而密钥库厂商为 {mfr}。这样可保证密钥生成和 Play Integrity 正常。",
       "kv.zygisk": "Zygisk 后端",
       "kv.keystoreModule": "密钥库模块",
       "kv.path": "路径",
@@ -1571,10 +1580,20 @@
       var pixelCam = data.PIXEL_CAM === "1";
       var pixelCamReason = data.PIXEL_CAM_REASON || "";
       var ksModule = data.KEYSTORE_MODULE || "";
+      var attestMfr = data.ATTEST_MFR || "";
 
       document.getElementById("kbPath").textContent = kbPath || t("common.notFound");
       document.getElementById("kbMfr").textContent = rkpMfr || t("common.none");
+      document.getElementById("attestMfrVal").textContent = attestMfr || t("common.none");
       document.getElementById("ksModuleVal").textContent = ksModule || t("common.none");
+      var attestNote = document.getElementById("attestNote");
+      if (attestMfr && rkpMfr && attestMfr !== rkpMfr) {
+        attestNote.textContent = t("attest.note", { attest: attestMfr, mfr: rkpMfr });
+        attestNote.style.display = "";
+      } else {
+        attestNote.style.display = "none";
+        attestNote.textContent = "";
+      }
       document.getElementById("zygiskVal").innerHTML = zygiskBackend
         ? '<span class="pill ok">' + escapeHtml(zygiskBackend) + "</span>"
         : '<span class="pill warn">' + escapeHtml(t("common.missing")) + "</span>";

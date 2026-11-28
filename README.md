@@ -39,6 +39,8 @@ On boot (`post-fs-data`), it discovers the active keystore module and its keybox
 - **User-whitelisted apps**: any app you toggle on in the WebUI **Apps** tab (saved in `/data/adb/rkp_mfr_auto.exclude`) gets a stealth Java `Build.MANUFACTURER` restore and immediately calls `DLCLOSE_MODULE_LIBRARY` so no resident PLT hook or `.so` map is left in `/proc/self/maps`.
 - Updates the module description on the KSU / APatch / Magisk module page with the detected keystore module, Zygisk backend and RKP status.
 
+With **Oh My Keymint**, the attestation-ID property (`ro.product.manufacturer_for_attestation`) is aligned with OMK's `config.toml [device] manufacturer` instead of the keybox `map[3]`. OMK validates the IDs requested by keystore2 against that file; sending the keybox manufacturer makes key generation fail with `CANNOT_ATTEST_IDS` and Play Integrity drops to BASIC. The global `ro.product.manufacturer` still follows `map[3]`, and the WebUI shows both values when they differ.
+
 If your keybox is not RKP (no `map[3]`) or your phone already matches, it won't touch anything.
 
 ## Install & hot-install
