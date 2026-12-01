@@ -68,7 +68,7 @@ su -c "/data/adb/ksu/bin/busybox sh /data/adb/modules/rkp_mfr_auto/post-fs-data.
 ## WebUI
 
 Open the module WebUI from KSU / APatch Manager:
-- **Home**: shows Zygisk backend status, the detected keystore module, keybox type (tells you if it's not an RKP keybox so the module isn't needed), detected `map[3]` manufacturer, installed detector apps, a "Pixel Camera detected, fix applied" line when it applies, current props, boot log, and a **Hot Apply** button. Compatibility warnings (multiple keystore modules, conflicting manufacturers, TEESimulator manufacturer overrides, unsafe `map[3]` values) appear here too, and a **Possible Conflicts** card lists other enabled modules that set or mention the manufacturer props or shows props that were changed after this module.
+- **Home**: shows Zygisk backend status, the detected keystore module, keybox type (tells you if it's not an RKP keybox so the module isn't needed), detected `map[3]` manufacturer, installed detector apps, a **Recommended modules** card (see below), a "Pixel Camera detected, fix applied" line when it applies, current props, boot log, and a **Hot Apply** button. Compatibility warnings (multiple keystore modules, conflicting manufacturers, TEESimulator manufacturer overrides, unsafe `map[3]` values) appear here too, and a **Possible Conflicts** card lists other enabled modules that set or mention the manufacturer props or shows props that were changed after this module.
 - **Apps**: editable whitelist of installed apps excluded from spoofing (with search and a system-apps toggle; no reboot required). Pixel Camera is handled on its own and doesn't show up here.
 - **Settings**:
   - **Debug logging** (off by default; no reboot required) with **Capture Snapshot**, **Export Log** (root-only copy at `/data/adb/rkp_mfr_auto_export/`, mode 0600), **Save to Download** (requires a second confirmation tap, because files in `/sdcard/Download` can be read by other apps with storage access), **Refresh**, **Copy**, and **Clear**.
@@ -76,6 +76,12 @@ Open the module WebUI from KSU / APatch Manager:
   - **Color Theme** (`System`, `Light`, `Dark`, `AMOLED` — no reboot required) and GitHub links.
 
 The WebUI is fully translated into English and Simplified Chinese; missing strings fall back to English.
+
+## Recommended pair
+
+[Najip/OhMyKeymint-webui-addon](https://github.com/Najip/OhMyKeymint-webui-addon): a separate KernelSU WebUI addon for Oh My Keymint. It edits OMK's target list, trust values, device identity, filter and TEE / StrongBox keyboxes, and shows OMK's status on its first page and in the module manager.
+
+The Home tab here has a **Recommended modules** card for it: 🟢 green when it is installed, 🟡 yellow with an **Install** button when it is not. The button opens the latest release page in your browser so you can download the zip.
 
 ## Notes on Pixel Camera & strict banking / UPI apps
 

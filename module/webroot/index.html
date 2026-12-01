@@ -774,6 +774,22 @@
         <div id="appsContent" class="setting-desc" data-i18n="common.loading">Checking installed apps...</div>
       </div>
 
+      <div class="card" id="recCard">
+        <div class="card-title" data-i18n="rec.title">Recommended modules</div>
+        <div class="app-list">
+          <div class="app-item">
+            <div>
+              <div class="app-name">OhMyKeymint-webui-addon</div>
+              <div class="setting-desc" style="margin:2px 0 0;" data-i18n="rec.omkui.desc">WebUI for Oh My Keymint: targets, trust, device, filter and keyboxes. The recommended pair.</div>
+            </div>
+            <span id="recOmkUi" class="pill warn" style="white-space:nowrap; flex-shrink:0;">...</span>
+          </div>
+        </div>
+        <div id="recOmkUiActions" style="display:none; margin-top:10px;">
+          <button type="button" class="btn-chip primary" id="recOmkUiInstall" data-i18n="rec.install">Install</button>
+        </div>
+      </div>
+
       <div class="card" id="conflictCard" style="display:none;">
         <div class="card-title" data-i18n="card.conflicts">Possible Conflicts</div>
         <div id="conflictContent" class="setting-desc"></div>
@@ -1012,6 +1028,12 @@
       "status.checkingDesc": "Reading active keybox and current manufacturer props.",
       "card.keybox": "Keybox Check",
       "card.apps": "Detected Apps",
+      "rec.title": "Recommended modules",
+      "rec.omkui.desc": "WebUI for Oh My Keymint: targets, trust, device, filter and keyboxes. The recommended pair.",
+      "rec.installed": "Installed {version}",
+      "rec.pending": "Installed, reboot to finish",
+      "rec.missing": "Not installed",
+      "rec.install": "Install",
       "card.conflicts": "Possible Conflicts",
       "conflict.intro": "These modules also touch the manufacturer props. If a detector still flags a mismatch, try disabling them one by one.",
       "conflict.mismatch": "is {value} but should be {mfr}.",
@@ -1158,6 +1180,12 @@
       "status.checkingDesc": "正在读取当前密钥库与厂商属性。",
       "card.keybox": "密钥库检查",
       "card.apps": "检测到的应用",
+      "rec.title": "推荐模块",
+      "rec.omkui.desc": "Oh My Keymint 的 WebUI：目标、信任、设备、过滤和 keybox。推荐搭配。",
+      "rec.installed": "已安装 {version}",
+      "rec.pending": "已安装，重启后完成",
+      "rec.missing": "未安装",
+      "rec.install": "安装",
       "card.conflicts": "可能的冲突",
       "conflict.intro": "以下模块也会修改厂商属性。如果检测器仍报告不一致，请逐个禁用排查。",
       "conflict.mismatch": "当前为 {value}，但应为 {mfr}。",
@@ -1606,6 +1634,7 @@
       loadDebugLog();
       renderWarnings(data.WARNINGS || "", data.RKP_MFRS || "");
       renderApps(detectedApps, pixelCam, pixelCamReason);
+      loadRecommended();
       renderConflicts(data.CONFLICTS || "", data.PROP_MISMATCH || "", rkpMfr);
 
       var kbTypeEl = document.getElementById("kbType");
@@ -1785,6 +1814,36 @@
     return ksuExec("am start -a android.intent.action.VIEW -d '" + safeUrl + "' >/dev/null 2>&1 || /system/bin/am start -a android.intent.action.VIEW -d '" + safeUrl + "' >/dev/null 2>&1").then(function (res) {
       if (res.errno !== 0) {
         try { window.open(safeUrl, "_blank"); } catch (e) {}
+      }
+    });
+  }
+
+  // Recommended pair: the OMK WebUI addon. Green when installed, yellow when not.
+  var OMK_UI_RELEASES = "https://github.com/Najip/OhMyKeymint-webui-addon/releases/latest";
+  function loadRecommended() {
+    var cmd = 'L=/data/adb/modules/omk_control; P=/data/adb/modules_update/omk_control; ' +
+      'if [ -f "$P/module.prop" ]; then echo "pending|$(sed -n "s/^version=//p" "$P/module.prop" | head -n 1)"; ' +
+      'elif [ -f "$L/module.prop" ] && [ ! -f "$L/remove" ]; then echo "installed|$(sed -n "s/^version=//p" "$L/module.prop" | head -n 1)"; ' +
+      'else echo "missing|"; fi';
+    return ksuExec(cmd).then(function (res) {
+      var parts = String(res.stdout || "").trim().split("|");
+      var st = parts[0] || "missing";
+      var ver = (parts[1] || "").trim();
+      var pill = document.getElementById("recOmkUi");
+      var actions = document.getElementById("recOmkUiActions");
+      if (!pill || !actions) return;
+      if (st === "installed") {
+        pill.className = "pill ok";
+        pill.textContent = "\uD83D\uDFE2 " + t("rec.installed", { version: ver || "?" });
+        actions.style.display = "none";
+      } else if (st === "pending") {
+        pill.className = "pill ok";
+        pill.textContent = "\uD83D\uDFE2 " + t("rec.pending");
+        actions.style.display = "none";
+      } else {
+        pill.className = "pill warn";
+        pill.textContent = "\uD83D\uDFE1 " + t("rec.missing");
+        actions.style.display = "";
       }
     });
   }
@@ -1997,6 +2056,9 @@
     document.getElementById("exportConfirm").style.display = "none";
   });
 
+  document.getElementById("recOmkUiInstall").addEventListener("click", function () {
+    openExternalUrl(OMK_UI_RELEASES);
+  });
   document.getElementById("reportIssueBtn").addEventListener("click", function () {
     document.getElementById("exportConfirm").style.display = "none";
     document.getElementById("reportConfirm").style.display = "flex";
