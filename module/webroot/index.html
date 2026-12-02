@@ -905,20 +905,12 @@
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
             <button type="button" class="btn-chip primary" id="captureLogBtn" data-i18n="btn.capture">Capture Snapshot</button>
             <button type="button" class="btn-chip primary" id="exportLogBtn" data-i18n="btn.export">Export Log</button>
-            <button type="button" class="btn-chip" id="exportPublicBtn" data-i18n="btn.exportPublic">Save to Download</button>
             <button type="button" class="btn-chip primary" id="reportIssueBtn" data-i18n="btn.reportIssue" disabled>Report Issue</button>
             <button type="button" class="btn-chip" id="refreshLogBtn" data-i18n="btn.refreshLog">Refresh</button>
             <button type="button" class="btn-chip" id="copyLogBtn" data-i18n="btn.copy">Copy</button>
             <button type="button" class="btn-chip" id="clearLogBtn" data-i18n="btn.clear">Clear</button>
           </div>
           <div id="reportDisabledHint" class="setting-desc" style="margin:0 0 10px;" data-i18n="report.disabledHint">Turn on Debug log and reboot to enable Report Issue.</div>
-          <div id="exportConfirm" class="suggest-box caution" style="display:none;margin:0 0 10px;">
-            <div data-i18n="export.warn">The export contains device props, installed module names, package names and the debug log. Files in Download can be read by other apps with storage access.</div>
-            <div style="display:flex;gap:8px;">
-              <button type="button" class="link-btn" id="exportConfirmBtn" data-i18n="btn.saveAnyway">Save anyway</button>
-              <button type="button" class="btn-chip" id="exportCancelBtn" data-i18n="btn.cancel">Cancel</button>
-            </div>
-          </div>
           <div id="reportConfirm" class="suggest-box caution" style="display:none;margin:0 0 10px;">
             <div data-i18n="report.warn">Opens the GitHub bug report form in your browser with module version, device, root manager, Zygisk backend, keystore setup and a short diagnostic log pre-filled. Nothing is submitted until you post it on GitHub.</div>
             <div style="display:flex;gap:8px;">
@@ -1040,7 +1032,6 @@
       "btn.clear": "Clear",
       "btn.capture": "Capture Snapshot",
       "btn.export": "Export Log",
-      "btn.exportPublic": "Save to Download",
       "btn.reportIssue": "Report Issue",
       "btn.openGithub": "Open GitHub",
       "btn.restartApps": "Force Stop & Clear Cache",
@@ -1050,9 +1041,7 @@
       "apps.sort.name": "Sort: Name",
       "apps.sort.install": "Sort: Install time",
       "apps.sort.used": "Sort: Last used",
-      "btn.saveAnyway": "Save anyway",
       "btn.cancel": "Cancel",
-      "export.warn": "The export contains device props, installed module names, package names and the debug log. Files in Download can be read by other apps with storage access.",
       "report.warn": "Opens the GitHub bug report form in your browser with module version, device, root manager, Zygisk backend, keystore setup and a short diagnostic log pre-filled. Nothing is submitted until you post it on GitHub.",
       "report.disabledHint": "Turn on Debug log and reboot to enable Report Issue.",
       "btn.repo": "GitHub Repository",
@@ -1165,7 +1154,6 @@
       "toast.restartAppsFailed": "Failed to restart selected apps.",
       "toast.rebooting": "Rebooting...",
       "toast.snapshot": "Diagnostic snapshot captured.",
-      "toast.exported": "Saved to {path}",
       "toast.exportedPrivate": "Saved to {path} (root only)",
       "toast.exportFailed": "Failed to export log.",
       "toast.reportOpening": "Opening GitHub issue form...",
@@ -1196,7 +1184,6 @@
       "btn.clear": "清除",
       "btn.capture": "抓取快照",
       "btn.export": "导出日志",
-      "btn.exportPublic": "保存到下载目录",
       "btn.reportIssue": "反馈问题",
       "btn.openGithub": "打开 GitHub",
       "btn.restartApps": "强制停止并清理缓存",
@@ -1206,9 +1193,7 @@
       "apps.sort.name": "排序：名称",
       "apps.sort.install": "排序：安装时间",
       "apps.sort.used": "排序：最近使用",
-      "btn.saveAnyway": "仍然保存",
       "btn.cancel": "取消",
-      "export.warn": "导出内容包含设备属性、已安装模块、包名和调试日志。下载目录中的文件可能被具有存储权限的其他应用读取。",
       "report.warn": "将在浏览器中打开 GitHub 问题反馈表单，并自动预填模块版本、设备、Root 管理器、Zygisk 后端、密钥库配置和简短诊断日志。在你在 GitHub 上点击提交之前不会发送任何内容。",
       "report.disabledHint": "开启调试日志并重启后即可使用反馈问题。",
       "btn.repo": "GitHub 仓库",
@@ -1321,7 +1306,6 @@
       "toast.restartAppsFailed": "重启所选应用失败。",
       "toast.rebooting": "正在重启…",
       "toast.snapshot": "已抓取诊断快照。",
-      "toast.exported": "已保存到 {path}",
       "toast.exportedPrivate": "已保存到 {path}（仅 root 可读）",
       "toast.exportFailed": "导出日志失败。",
       "toast.reportOpening": "正在打开 GitHub 问题表单…",
@@ -2086,25 +2070,10 @@
     return exportLog("--export-log", "toast.exportedPrivate");
   });
 
-  document.getElementById("exportPublicBtn").addEventListener("click", function () {
-    document.getElementById("reportConfirm").style.display = "none";
-    document.getElementById("exportConfirm").style.display = "flex";
-  });
-
-  document.getElementById("exportConfirmBtn").addEventListener("click", function () {
-    document.getElementById("exportConfirm").style.display = "none";
-    return exportLog("--export-log-public", "toast.exported");
-  });
-
-  document.getElementById("exportCancelBtn").addEventListener("click", function () {
-    document.getElementById("exportConfirm").style.display = "none";
-  });
-
   document.getElementById("recOmkUiInstall").addEventListener("click", function () {
     openExternalUrl(OMK_UI_RELEASES);
   });
   document.getElementById("reportIssueBtn").addEventListener("click", function () {
-    document.getElementById("exportConfirm").style.display = "none";
     document.getElementById("reportConfirm").style.display = "flex";
   });
 

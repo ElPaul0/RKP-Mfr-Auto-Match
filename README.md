@@ -10,7 +10,7 @@ Instead of hardcoding `nubia` (or whatever OEM the public RKP kb is from), this 
 
 ## Supported keystore modules
 
-The module detects which keystore / attestation provider is installed and reads the keybox that provider uses. Tested on a real device with Oh My Keymint and TEESimulator; the TrickyStore family is detected the same way and reports are welcome:
+The module detects which keystore / attestation provider is installed and reads the keybox that provider uses. Tested on a real device with Oh My Keymint, the ITxiao6666 fork of it, and TEESimulator. It may support other engines too (the TrickyStore family is detected the same way). **If an engine does not work for you, please report it** with the **Report Issue** button in Settings:
 
 | Keystore module | Module ID | Keybox location |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ Open the module WebUI from KSU / APatch Manager:
 - **Home**: shows Zygisk backend status, the detected keystore module, keybox type (tells you if it's not an RKP keybox so the module isn't needed), detected `map[3]` manufacturer, installed detector apps, a **Recommended modules** card (see below), a "Pixel Camera detected, fix applied" line when it applies, current props, boot log, and a **Hot Apply** button. Compatibility warnings (multiple keystore modules, conflicting manufacturers, TEESimulator manufacturer overrides, unsafe `map[3]` values) appear here too, and a **Possible Conflicts** card lists other enabled modules that set or mention the manufacturer props or shows props that were changed after this module.
 - **Apps**: editable whitelist of installed apps excluded from spoofing (with search and a system-apps toggle; no reboot required). Pixel Camera is handled on its own and doesn't show up here.
 - **Settings**:
-  - **Debug logging** (off by default; no reboot required) with **Capture Snapshot**, **Export Log** (root-only copy at `/data/adb/rkp_mfr_auto_export/`, mode 0600), **Save to Download** (requires a second confirmation tap, because files in `/sdcard/Download` can be read by other apps with storage access), **Refresh**, **Copy**, and **Clear**.
+  - **Debug logging** (off by default; no reboot required) with **Capture Snapshot**, **Export Log** (root-only copy at `/data/adb/rkp_mfr_auto_export/`, mode 0600), **Report Issue** (opens a pre-filled GitHub bug report), **Refresh**, **Copy**, and **Clear**.
   - **Language** (`System`, `简体中文`, `English`) — follows the system language by default and can be overridden per device.
   - **Color Theme** (`System`, `Light`, `Dark`, `AMOLED` — no reboot required) and GitHub links.
 
@@ -93,7 +93,7 @@ The Home tab here has a **Recommended modules** card for it: 🟢 green when it 
 - **Pixel Camera**: detected only on a real Pixel (brand / system manufacturer is `google`) or a Pixel based ROM. That means any of: the Google `com.google.android.feature.PIXEL_EXPERIENCE` flag is there, Pixel Camera comes preinstalled in the ROM, or the ROM's own props show it's PixelOS, Pixel Experience, Evolution X, Project Elixir, DerpFest, Infinity-X, PixelPlusUI, YAAP, AfterLife, Pixel Extended, Project Blaze, Voltage or Statix. Lineage based ROMs (crDroid etc.) without Pixel Camera built in are skipped. Check Home for "Pixel Camera detected, fix applied". If some other camera app crashes for you, just turn it on in the **Apps** whitelist.
 - **Strict banking / UPI apps**:
   1. Toggle the app on in the **Apps** whitelist and force-stop/reopen it. User-whitelisted apps use stealth Java restore + immediate `dlclose` so no Zygisk `.so` stays mapped in memory.
-  2. If you still hit issues, turn on **Enable debug log** in Settings, reproduce the issue once, tap **Save to Download**, and share the `.txt` file from `/sdcard/Download/`.
+  2. If you still hit issues, turn on **Enable debug log** in Settings, reproduce the issue once, then tap **Report Issue** (opens a pre-filled GitHub bug report) or **Copy** and paste the log into your report.
 
 ## Roadmap
 
@@ -102,7 +102,7 @@ Easiest first. Details in [docs/roadmap.md](docs/roadmap.md).
 - [x] Auto-read `map[3]` manufacturer from the keybox
 - [x] WebUI (Home / Apps / Settings, themes)
 - [x] Zygisk per-app restore, Pixel Camera detection, editable whitelist
-- [x] Debug log export, private by default with an explicit shared copy
+- [x] Debug log export (private, root-only copy) and a pre-filled bug report button
 - [x] Hot-install and KernelSU / Next update support
 - [x] Oh My Keymint / TrickyStore / TrickyStore OSS / TEESimulator / TEESimulator-RS detection and keybox discovery
 - [x] English + Simplified Chinese WebUI that follows the system language

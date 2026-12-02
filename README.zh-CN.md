@@ -10,7 +10,7 @@
 
 ## 支持的密钥库模块
 
-模块会检测设备上安装的密钥库 / 认证提供者，并读取该提供者使用的密钥库。已在真机上用 Oh My Keymint 和 TEESimulator 测试过；TrickyStore 系列以相同方式检测，欢迎反馈：
+模块会检测设备上安装的密钥库 / 认证提供者，并读取该提供者使用的密钥库。已在真机上用 Oh My Keymint、它的 ITxiao6666 分支版本和 TEESimulator 测试过。也可能支持其他引擎（TrickyStore 系列以相同方式检测）。**如果某个引擎无法正常使用，请反馈**，可使用设置里的 **反馈问题** 按钮：
 
 | 密钥库模块 | 模块 ID | 密钥库位置 |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ su -c "/data/adb/ksu/bin/busybox sh /data/adb/modules/rkp_mfr_auto/post-fs-data.
 - **首页**：显示 Zygisk 后端状态、检测到的密钥库模块、密钥库类型（如果不是 RKP 密钥库，会提示无需本模块）、检测到的 `map[3]` 厂商、已安装的检测器应用、**推荐模块**卡片（见下文）、应用修复时的 Pixel 相机提示、当前属性、启动日志，以及 **立即应用** 按钮。兼容性提示（多个密钥库模块、厂商冲突、TEESimulator 厂商覆盖、不安全的 `map[3]` 值）也会显示在这里；**可能的冲突** 卡片会列出其他会设置或提及厂商属性的已启用模块，并显示在本模块之后被修改过的属性。
 - **应用**：可编辑的免伪装应用白名单（支持搜索和系统应用开关；无需重启）。Pixel 相机单独处理，不会出现在这里。
 - **设置**：
-  - **调试日志**（默认关闭；无需重启），包含 **抓取快照**、**导出日志**（保存到 `/data/adb/rkp_mfr_auto_export/`，权限 0600，仅 root 可读）、**保存到下载目录**（需要二次确认，因为 `/sdcard/Download` 中的文件可能被具有存储权限的其他应用读取）、**刷新**、**复制** 和 **清除**。
+  - **调试日志**（默认关闭；无需重启），包含 **抓取快照**、**导出日志**（保存到 `/data/adb/rkp_mfr_auto_export/`，权限 0600，仅 root 可读）、**反馈问题**（打开预填的 GitHub 问题表单）、**刷新**、**复制** 和 **清除**。
   - **语言**（`跟随系统`、`简体中文`、`English`）——默认跟随系统语言，也可在设备上手动覆盖。
   - **颜色主题**（`跟随系统`、`浅色`、`深色`、`AMOLED`——无需重启）以及 GitHub 链接。
 
@@ -94,7 +94,7 @@ WebUI 已完整翻译为英文和简体中文，缺失的字符串会回退到�
 - **Pixel 相机**：仅在真正的 Pixel（品牌 / 系统厂商为 `google`）或基于 Pixel 的 ROM 上检测。判断依据包括：存在 Google 的 `com.google.android.feature.PIXEL_EXPERIENCE` 特性、ROM 预装 Pixel 相机，或 ROM 自身属性表明其为 PixelOS、Pixel Experience、Evolution X、Project Elixir、DerpFest、Infinity-X、PixelPlusUI、YAAP、AfterLife、Pixel Extended、Project Blaze、Voltage 或 Statix。未内置 Pixel 相机的 Lineage 系 ROM（如 crDroid）会被跳过。可在首页查看 Pixel 相机修复提示。如果其他相机应用崩溃，将其加入 **应用** 白名单即可。
 - **严格的银行 / UPI 应用**：
   1. 先在 **应用** 白名单中开启该应用，然后强行停止并重新打开。白名单应用使用隐蔽的 Java 恢复并立即 `dlclose`，内存中不会保留 Zygisk `.so`。
-  2. 如果仍有问题，请在设置中开启 **启用调试日志**，复现一次问题，点击 **保存到下载目录**，并分享 `/sdcard/Download/` 中的 `.txt` 文件。
+  2. 如果仍有问题，请在设置中开启 **启用调试日志**，复现一次问题，然后点击 **反馈问题**（打开预填的 GitHub 问题表单），或点击 **复制** 并把日志粘贴到你的反馈中。
 
 ## 路线图
 
@@ -103,7 +103,7 @@ WebUI 已完整翻译为英文和简体中文，缺失的字符串会回退到�
 - [x] 从密钥库自动读取 `map[3]` 厂商
 - [x] WebUI（首页 / 应用 / 设置，主题）
 - [x] Zygisk 按应用恢复、Pixel 相机检测、可编辑白名单
-- [x] 调试日志导出（默认私有，可显式保存到下载目录）
+- [x] 调试日志导出（仅 root 可读的私有副本）和预填的问题反馈按钮
 - [x] 热安装以及 KernelSU / Next 更新支持
 - [x] Oh My Keymint / TrickyStore / TrickyStore OSS / TEESimulator / TEESimulator-RS 检测与密钥库发现
 - [x] 跟随系统语言的英文 + 简体中文 WebUI

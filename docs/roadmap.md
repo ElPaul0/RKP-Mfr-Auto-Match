@@ -1,6 +1,6 @@
 # Roadmap details
 
-Short notes on what's planned, easiest first. Nothing here is promised, it depends on what detectors do and what I can test on my own phone (tested with Oh My Keymint and TEESimulator; TrickyStore, TrickyStore OSS and TEESimulator-RS are detected and their keyboxes are read, but reports from those setups are welcome).
+Short notes on what's planned, easiest first. Nothing here is promised, it depends on what detectors do and what I can test on my own phone (tested with Oh My Keymint, the ITxiao6666 fork of it and TEESimulator; TrickyStore, TrickyStore OSS and TEESimulator-RS are detected and their keyboxes are read, and other engines may work too. If an engine does not work, please report it).
 
 ## Why
 
