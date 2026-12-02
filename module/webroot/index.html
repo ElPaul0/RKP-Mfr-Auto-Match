@@ -1162,8 +1162,8 @@
       "upd.downloading": "Downloading {tag}...",
       "upd.installing": "Installing...",
       "upd.failed": "Update failed ({why})",
-      "upd.done": "Updated to {tag}",
-      "upd.reload": "Updated to {tag}. Reload the WebUI to use the new version. If a reboot banner appears, the native code changed and a reboot is needed. If the manager still shows the old version, close and reopen it.",
+      "upd.doneHot": "Updated to {tag}. No reboot needed: reload the WebUI. If the manager still shows the old version or WebUI, close and reopen the manager, then pull down on the Modules page to refresh it.",
+      "upd.doneReboot": "Updated to {tag}. A reboot is needed to finish (the native code changed): tap Reboot at the top.",
       "card.conflicts": "Possible Conflicts",
       "conflict.intro": "These modules also touch the manufacturer props. If a detector still flags a mismatch, try disabling them one by one.",
       "conflict.mismatch": "is {value} but should be {mfr}.",
@@ -1374,8 +1374,8 @@
       "upd.downloading": "正在下载 {tag}…",
       "upd.installing": "正在安装…",
       "upd.failed": "更新失败（{why}）",
-      "upd.done": "已更新到 {tag}",
-      "upd.reload": "已更新到 {tag}。请重新加载 WebUI 以使用新版本。如果出现重启提示，说明原生代码已更改，需要重启。如果管理器仍显示旧版本，请关闭后重新打开。",
+      "upd.doneHot": "已更新到 {tag}。无需重启：请重新加载 WebUI。如果管理器仍显示旧版本或旧 WebUI，请关闭并重新打开管理器，然后在模块页面下拉刷新。",
+      "upd.doneReboot": "已更新到 {tag}。需要重启才能完成（原生代码已更改）：请点击顶部的重启。",
       "card.conflicts": "可能的冲突",
       "conflict.intro": "以下模块也会修改厂商属性。如果检测器仍报告不一致，请逐个禁用排查。",
       "conflict.mismatch": "当前为 {value}，但应为 {mfr}。",
@@ -1607,7 +1607,7 @@
     });
   }
 
-  function showToast(msg) {
+  function showToast(msg, ms) {
     if (typeof window.ksu !== "undefined" && typeof window.ksu.toast === "function") {
       try { window.ksu.toast(msg); } catch (e) {}
     }
@@ -1615,7 +1615,7 @@
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2800);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, ms || 2800);
   }
 
   function switchTab(target) {
@@ -2359,12 +2359,15 @@
       showToast(t("upd.installing"));
       return ksuExec(runScriptCmd("--self-update install") + "; echo; tail -n 14 /data/adb/rkp_mfr_auto.update.log 2>/dev/null").then(function (r2) {
         var rr = updResult(r2.stdout);
-        var log = String(r2.stdout || "").replace(/UPD_RESULT=\S+\s*/, "").trim();
+        var log = String(r2.stdout || "").replace(/UPD_(RESULT|APPLY)=\S+\s*/g, "").trim();
         updBusy = false; renderUpdate();
         updShow("updLog", log);
         if (rr !== "ok") { updShow("updNote", ""); showToast(t("upd.failed", { why: rr || r2.stderr || "?" })); return; }
-        updShow("updNote", t("upd.reload", { tag: sl.tag }));
-        showToast(t("upd.done", { tag: sl.tag }));
+        updShow("updNote", "");
+        // Hot install: live now, reload the WebUI (and reopen the manager if it still shows the old version).
+        // Reboot: the native Zygisk code changed; the reboot banner at the top has the Reboot button.
+        var apply = /UPD_APPLY=(\S+)/.exec(String(r2.stdout || ""));
+        showToast(t(apply && apply[1] === "reboot" ? "upd.doneReboot" : "upd.doneHot", { tag: sl.tag }), 9000);
         updLatest = null;
         loadInstalledVersion();
         loadStatus();

@@ -1312,7 +1312,7 @@ fi
 # install  runs the manager's own installer (KernelSU, APatch or Magisk) on that zip. The installer keeps the
 #          hot-install rule: when the native Zygisk code did not change nothing needs a reboot, otherwise the
 #          module card and the WebUI banner ask for one. The installer's output is in /data/adb/rkp_mfr_auto.update.log.
-# Prints UPD_RESULT=ok|<reason>.
+# Prints UPD_RESULT=ok|<reason>; after install also UPD_APPLY=hot (live now) or reboot (reboot needed).
 if [ "$1" = "--self-update" ]; then
   SU_BASE="https://github.com/Najip/RKP-Mfr-Auto-Match/releases/download/"
   SU_ZIP="${RKP_TEST_TMP:-${TMPDIR:-/data/local/tmp}}/rkp_mfr_auto_update.zip"
@@ -1339,7 +1339,11 @@ if [ "$1" = "--self-update" ]; then
         if [ -z "$MGR" ] && command -v magisk >/dev/null 2>&1; then MGR="magisk --install-module"; fi
       fi
       [ -n "$MGR" ] || { rm -f "$SU_ZIP"; echo "UPD_RESULT=nomanager"; exit 0; }
-      if $MGR "$SU_ZIP" > "$SU_LOG" 2>&1; then echo "UPD_RESULT=ok"; else echo "UPD_RESULT=failed"; fi
+      if $MGR "$SU_ZIP" > "$SU_LOG" 2>&1; then
+        # customize.sh clears the reboot flag on a hot install and sets it when the Zygisk code changed.
+        if [ -f "${RKP_TEST_ADB:-/data/adb}/rkp_mfr_auto.reboot" ]; then echo "UPD_APPLY=reboot"; else echo "UPD_APPLY=hot"; fi
+        echo "UPD_RESULT=ok"
+      else echo "UPD_RESULT=failed"; fi
       rm -f "$SU_ZIP"
       ;;
     *) echo "usage: --self-update fetch <url> | install" ;;
