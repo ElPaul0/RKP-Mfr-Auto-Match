@@ -218,6 +218,14 @@
     .prog-cli { max-height: 180px; min-height: 60px; overflow: auto; font-family: ui-monospace, monospace; font-size: 11px; white-space: pre-wrap; margin: 8px 0 0; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); color: var(--text); }
     .prog-cli:empty { display: none; }
 
+    /* update window: on top of everything while an update runs; the page stays visible behind it, faded */
+    .upd-dim { opacity: 0.35; }
+    .upd-overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; padding-top: calc(16px + env(safe-area-inset-top, 0px)); padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+    .upd-win { width: 100%; max-width: 520px; max-height: 100%; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--btn-border, var(--border)); border-radius: 16px; padding: 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); overflow: hidden; }
+    .upd-win .prog { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+    .upd-win .prog-cli { flex: 1 1 auto; max-height: none; height: 40vh; min-height: 120px; }
+    .upd-win-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
     .btn-chip:disabled {
       opacity: 0.45;
       cursor: not-allowed;
@@ -602,7 +610,7 @@
       transition: opacity 0.2s ease, transform 0.2s ease;
       max-width: calc(100vw - 32px);
       text-align: center;
-      z-index: 30;
+      z-index: 80;
     }
 
     .toast.show {
@@ -997,25 +1005,9 @@
         </div>
         <div class="setting-desc" id="updWarn" style="display:none;margin-top:8px;"></div>
         <div class="setting-desc" id="updNote" style="display:none;margin-top:8px;"></div>
-        <!-- progress: one bar (download 0-60 %, install 60-100 %, then the close countdown) and the live output under it -->
-        <div id="updProg" class="prog" style="display:none;">
-          <div class="prog-head"><span id="updProgLabel" class="prog-label"></span><span id="updProgPct" class="prog-pct"></span></div>
-          <div class="prog-bar"><div id="updProgFill" class="prog-fill"></div></div>
-          <pre id="updProgCli" class="prog-cli"></pre>
-        </div>
-        <div id="updReboot" class="suggest-box caution" style="display:none;margin-top:10px;">
-          <div data-i18n="prog.rebootNote">The Zygisk code changed in this update: reboot to load it. Until then the old code keeps running.</div>
-          <div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="btn-chip primary" id="updRebootBtn" data-i18n="prog.rebootBtn">Reboot now</button></div>
-        </div>
-        <div id="updHint" class="setting-desc" style="display:none;margin-top:8px;"></div>
-        <div id="updReport" class="suggest-box caution" style="display:none;margin-top:10px;">
-          <div id="updReportText"></div>
-          <div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="btn-chip primary" id="updReportBtn" data-i18n="prog.reportBtn">Report bug</button></div>
-        </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
           <button type="button" class="btn-chip primary" id="updInstallBtn" style="display:none;"></button>
-          <button type="button" class="btn-chip primary" id="updCloseNowBtn" style="display:none;" data-i18n="upd.closeNow">Close now</button>
-          <button type="button" class="btn-chip" id="updCancelBtn" style="display:none;" data-i18n="upd.closeCancel">Cancel</button>
+          <button type="button" class="btn-chip" id="updShowBtn" style="display:none;" data-i18n="prog.showOutput">Show update output</button>
           <button type="button" class="btn-chip" id="updCheckBtn" data-i18n="upd.check">Check for update</button>
         </div>
       </div>
@@ -1097,6 +1089,34 @@
       </button>
     </div>
   </nav>
+
+  <!-- Update window: on top of everything while an update runs. The page stays visible behind it (faded) but cannot be
+       touched. Progress bar, live output (scrollable), then the notes and buttons when the update is over. -->
+  <div id="updOverlay" class="upd-overlay" style="display:none;">
+    <div class="upd-win" role="dialog" aria-modal="true">
+      <div class="card-title" data-i18n="upd.title">Updates</div>
+        <!-- progress: one bar (download 0-60 %, install 60-100 %, then the close countdown) and the live output under it -->
+        <div id="updProg" class="prog" style="display:none;">
+          <div class="prog-head"><span id="updProgLabel" class="prog-label"></span><span id="updProgPct" class="prog-pct"></span></div>
+          <div class="prog-bar"><div id="updProgFill" class="prog-fill"></div></div>
+          <pre id="updProgCli" class="prog-cli"></pre>
+        </div>
+        <div id="updReboot" class="suggest-box caution" style="display:none;margin-top:10px;">
+          <div data-i18n="prog.rebootNote">The Zygisk code changed in this update: reboot to load it. Until then the old code keeps running.</div>
+          <div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="btn-chip primary" id="updRebootBtn" data-i18n="prog.rebootBtn">Reboot now</button></div>
+        </div>
+        <div id="updHint" class="setting-desc" style="display:none;margin-top:8px;"></div>
+        <div id="updReport" class="suggest-box caution" style="display:none;margin-top:10px;">
+          <div id="updReportText"></div>
+          <div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="btn-chip primary" id="updReportBtn" data-i18n="prog.reportBtn">Report bug</button></div>
+        </div>
+        <div class="upd-win-actions">
+          <button type="button" class="btn-chip primary" id="updCloseNowBtn" style="display:none;" data-i18n="upd.closeNow">Close now</button>
+          <button type="button" class="btn-chip" id="updCancelBtn" style="display:none;" data-i18n="upd.closeCancel">Cancel</button>
+          <button type="button" class="btn-chip" id="updWinCloseBtn" style="display:none;" data-i18n="btn.closeWin">Close</button>
+        </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast"></div>
   <script>
@@ -1211,6 +1231,8 @@
       "prog.tryAgain": "The output above shows what went wrong. Try again; if it fails again, you will be asked to report it.",
       "prog.reportAsk": "The update failed {n} times in a row, and it does not look like a connection problem. Please report it: the button opens a pre-filled GitHub issue with the output above.",
       "prog.reportBtn": "Report bug",
+      "prog.showOutput": "Show update output",
+      "btn.closeWin": "Close",
       "upd.title": "Updates",
       "upd.desc": "Checks GitHub only when you press the button. Pick a channel from the dropdown: Release (default, full releases only), Pre-release, or Canary (the newest build of the main branch, may be broken).",
       "upd.channel": "Channel",
@@ -1451,6 +1473,8 @@
       "prog.tryAgain": "上面的输出显示了出错原因。请重试；如果再次失败，会提示你反馈问题。",
       "prog.reportAsk": "更新已连续失败 {n} 次，且看起来不是网络问题。请反馈：按钮会打开预填的 GitHub 问题页面，并附上上面的输出。",
       "prog.reportBtn": "反馈问题",
+      "prog.showOutput": "查看更新输出",
+      "btn.closeWin": "关闭",
       "upd.title": "更新",
       "upd.desc": "仅在你点击按钮时才会查询 GitHub。选择通道：正式版（默认，只含正式版本）、预发布，或 Canary（main 分支的最新构建，可能有问题）。",
       "upd.channel": "通道",
@@ -2503,6 +2527,7 @@
     stopClose();
     closeLeft = CLOSE_SECS;
     closeButtons(true);
+    updWinClosable(false);
     var tick = function (pct) { progSet(t("prog.closing", { n: closeLeft }), pct, "ok", true); document.getElementById("updProgPct").textContent = closeLeft + "s"; };
     tick(100);
     requestAnimationFrame(function () { tick((closeLeft - 1) / CLOSE_SECS * 100); });
@@ -2518,7 +2543,17 @@
   var ZIP_FILE = "/data/local/tmp/rkp_mfr_auto_update.zip";
   var FAIL_KEY = "rkp_mfr_auto_upd_failcount";
   var updFailed = "", updFailCount = 0;
-  function progShow(on) { document.getElementById("updProg").style.display = on ? "block" : "none"; }
+  function progShow(on) { document.getElementById("updProg").style.display = on ? "flex" : "none"; }
+  // The update window over the page: the page and the bottom bar stay visible behind it (faded) but cannot be touched.
+  function updWinOpen(on) {
+    document.getElementById("updOverlay").style.display = on ? "flex" : "none";
+    var els = document.querySelectorAll("body > .container, body > .bottom-nav");
+    for (var i = 0; i < els.length; i++) {
+      els[i].classList.toggle("upd-dim", on);
+      if (on) els[i].setAttribute("inert", ""); else els[i].removeAttribute("inert");
+    }
+  }
+  function updWinClosable(on) { document.getElementById("updWinCloseBtn").style.display = on ? "" : "none"; }
   function progSet(text, percent, kind, slow) {
     var fill = document.getElementById("updProgFill");
     document.getElementById("updProgLabel").textContent = text;
@@ -2651,6 +2686,7 @@
     updBusy = true; renderUpdate();
     updShow("updNote", "");
     progCli(""); progShow(true); progSet(t("prog.downloading", { tag: sl.tag }), 0, "run");
+    updWinClosable(false); document.getElementById("updShowBtn").style.display = "none"; updWinOpen(true);
     var phase = "download", t0 = Date.now(), done = false;
     // While the download / install runs (one root shell), a second one reads the progress every 400 ms.
     function poll() {
@@ -2727,7 +2763,7 @@
           loadStatus();
         });
       });
-    }).then(function () { done = true; updBusy = false; renderUpdate(); }, function () { done = true; updBusy = false; renderUpdate(); });
+    }).then(function () { done = true; updBusy = false; renderUpdate(); updWinClosable(!closeTimer); }, function () { done = true; updBusy = false; renderUpdate(); updWinClosable(true); });
   }
 
   // Recommended pair: the OMK WebUI addon. Green when installed, yellow when not.
@@ -2959,6 +2995,8 @@
   });
   document.getElementById("updCheckBtn").addEventListener("click", checkUpdate);
   document.getElementById("updRebootBtn").addEventListener("click", rebootTap);
+  document.getElementById("updWinCloseBtn").addEventListener("click", function () { stopClose(); updWinOpen(false); document.getElementById("updShowBtn").style.display = ""; });
+  document.getElementById("updShowBtn").addEventListener("click", function () { updWinOpen(true); updWinClosable(true); });
   document.getElementById("updReportBtn").addEventListener("click", reportUpdateBug);
   document.getElementById("statusBanner").addEventListener("click", devTap);
   document.getElementById("devSaveBtn").addEventListener("click", saveDevLog);
@@ -2966,6 +3004,7 @@
   document.getElementById("updCancelBtn").addEventListener("click", function () {
     stopClose();
     updShow("updNote", "");
+    updWinClosable(true);
     progSet(t("prog.notClosed"), 100, "ok");
     showToast(t("upd.closeCancelled"), 9000);
   });
