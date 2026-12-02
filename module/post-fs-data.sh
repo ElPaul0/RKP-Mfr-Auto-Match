@@ -1286,14 +1286,16 @@ dl_get() {  # url out [accept]: 0 when the file arrived and is not empty
   DL_ERR=""
   for _t in $(dl_tools); do
     rm -f "$2"
+    [ -n "$DL_LOG" ] && echo "  trying ${_t##*/}..." >> "$DL_LOG"
     case "$_t" in
       dex)  _e=$(CLASSPATH="$DL_JAR" "$DL_APP" /system/bin najip.dl.Main "$1" "$2" "${3:-*/*}" 2>&1) ;;
       curl) _e=$(curl -fsSL --connect-timeout 15 --max-time 180 ${3:+-H "Accept: $3"} -o "$2" "$1" 2>&1) ;;
       wget) _e=$(wget -q -T 30 -O "$2" "$1" 2>&1) ;;
       *)    _e=$("$_t" wget -q -T 30 -O "$2" "$1" 2>&1) ;;
     esac
-    [ -s "$2" ] && return 0
+    [ -s "$2" ] && { [ -n "$DL_LOG" ] && echo "  ${_t##*/}: ok" >> "$DL_LOG"; return 0; }
     DL_ERR="$DL_ERR${DL_ERR:+; }${_t##*/}: $(printf '%s' "$_e" | grep -v '^DL_OK' | tail -n 1 | cut -c1-80)"
+    [ -n "$DL_LOG" ] && echo "  ${_t##*/} failed: $(printf '%s' "$_e" | grep -v '^DL_OK' | tail -n 1 | cut -c1-120)" >> "$DL_LOG"
   done
   rm -f "$2"; [ -n "$DL_ERR" ] || DL_ERR="no downloader"; return 1
 }
@@ -1384,7 +1386,17 @@ if [ "$1" = "--install-addon" ]; then
   exit 0
 fi
 
-# --self-update fetch <url> | install: update this module from a release zip (WebUI: Settings > Updates).
+# SHA-256 of a file (toybox or the root manager's busybox), empty when no tool is there.
+sha_of() {
+  for _s in sha256sum /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
+    case "$_s" in sha256sum) command -v sha256sum >/dev/null 2>&1 || continue; _h=$(sha256sum "$1" 2>/dev/null) ;;
+      *) [ -x "$_s" ] || continue; _h=$("$_s" sha256sum "$1" 2>/dev/null) ;; esac
+    _h=${_h%% *}; [ ${#_h} -eq 64 ] && { echo "$_h"; return 0; }
+  done
+  return 1
+}
+
+# --self-update fetch <url> [sha256 from GitHub] | install: update this module from a release zip (WebUI: Settings > Updates).
 # fetch    downloads the zip (only from this repository's GitHub releases) and checks that it is this module
 # install  runs the manager's own installer (KernelSU, APatch or Magisk) on that zip. The installer keeps the
 #          hot-install rule: when the native Zygisk code did not change nothing needs a reboot, otherwise the
@@ -1394,38 +1406,66 @@ if [ "$1" = "--self-update" ]; then
   SU_BASE="https://github.com/Najip/RKP-Mfr-Auto-Match/releases/download/"
   SU_ZIP="${RKP_TEST_TMP:-${TMPDIR:-/data/local/tmp}}/rkp_mfr_auto_update.zip"
   SU_LOG="${RKP_TEST_ADB:-/data/adb}/rkp_mfr_auto.update.log"
+  # Live progress for the WebUI (read while an update runs): what the downloader tries, then the installer's own output.
+  SU_PROG="${RKP_TEST_ADB:-/data/adb}/rkp_mfr_auto.update.progress"
   su_ours() { [ -f "$1" ] && unzip -p "$1" module.prop 2>/dev/null | tr -d '\r' | grep -q '^id=rkp_mfr_auto$'; }
   case "$2" in
     fetch)
       case "$3" in "$SU_BASE"*.zip) ;; *) echo "UPD_RESULT=badurl"; exit 0 ;; esac
       case "$3" in *[!A-Za-z0-9._/:+%-]*) echo "UPD_RESULT=badurl"; exit 0 ;; esac
-      rm -f "$SU_ZIP"
-      [ -n "$(dl_tools)" ] || { echo "UPD_RESULT=nodownloader"; exit 0; }
-      dl_get "$3" "$SU_ZIP" || { rm -f "$SU_ZIP"; echo "UPD_DETAIL=$DL_ERR"; echo "UPD_RESULT=nodownload"; exit 0; }
-      su_ours "$SU_ZIP" || { rm -f "$SU_ZIP"; echo "UPD_RESULT=badzip"; exit 0; }
+      rm -f "$SU_ZIP" "$SU_ZIP.part"
+      { echo "- Downloading ${3##*/}"; echo "  from ${3%/*}"; } > "$SU_PROG"
+      [ -n "$(dl_tools)" ] || { echo "! No downloader found on this phone" >> "$SU_PROG"; echo "UPD_RESULT=nodownloader"; exit 0; }
+      DL_LOG="$SU_PROG"
+      dl_get "$3" "$SU_ZIP" || { rm -f "$SU_ZIP"; echo "! Download failed" >> "$SU_PROG"; echo "UPD_DETAIL=$DL_ERR"; echo "UPD_RESULT=nodownload"; exit 0; }
+      echo "- Downloaded $(wc -c < "$SU_ZIP" 2>/dev/null | tr -d ' ') bytes" >> "$SU_PROG"
+      # Compare with the SHA-256 GitHub publishes for this file (passed in by the WebUI), when there is one.
+      SU_WANT=$(printf '%s' "$4" | sed 's/^sha256://' | tr 'A-F' 'a-f')
+      if [ ${#SU_WANT} -eq 64 ] && [ -z "$(printf '%s' "$SU_WANT" | tr -d '0-9a-f')" ]; then
+        SU_GOT=$(sha_of "$SU_ZIP")
+        if [ -z "$SU_GOT" ]; then echo "  (no sha256sum on this phone: checksum not checked)" >> "$SU_PROG"
+        elif [ "$SU_GOT" = "$SU_WANT" ]; then echo "- SHA-256 matches GitHub: ${SU_GOT%"${SU_GOT#????????????????}"}..." >> "$SU_PROG"
+        else
+          rm -f "$SU_ZIP"
+          { echo "! SHA-256 does not match GitHub, the file was deleted"; echo "  GitHub:     $SU_WANT"; echo "  downloaded: $SU_GOT"; } >> "$SU_PROG"
+          echo "UPD_DETAIL=checksum mismatch"; echo "UPD_RESULT=badhash"; exit 0
+        fi
+      fi
+      su_ours "$SU_ZIP" || { rm -f "$SU_ZIP"; echo "! The file is not this module (wrong or damaged zip)" >> "$SU_PROG"; echo "UPD_RESULT=badzip"; exit 0; }
+      echo "- Checked: it is this module (id rkp_mfr_auto)" >> "$SU_PROG"
       echo "UPD_RESULT=ok"
       ;;
     install)
-      su_ours "$SU_ZIP" || { echo "UPD_RESULT=badzip"; exit 0; }
+      su_ours "$SU_ZIP" || { echo "! The file is not this module" >> "$SU_PROG"; echo "UPD_RESULT=badzip"; exit 0; }
       if [ -n "$RKP_TEST_MANAGER" ]; then MGR="$RKP_TEST_MANAGER"; else
         MGR=""
         for k in /data/adb/ksud /data/adb/ksu/bin/ksud; do [ -x "$k" ] && { MGR="$k module install"; break; }; done
         if [ -z "$MGR" ]; then for a in /data/adb/apd /data/adb/ap/bin/apd; do [ -x "$a" ] && { MGR="$a module install"; break; }; done; fi
         if [ -z "$MGR" ] && command -v magisk >/dev/null 2>&1; then MGR="magisk --install-module"; fi
       fi
-      [ -n "$MGR" ] || { rm -f "$SU_ZIP"; echo "UPD_RESULT=nomanager"; exit 0; }
-      if $MGR "$SU_ZIP" > "$SU_LOG" 2>&1; then
+      [ -n "$MGR" ] || { rm -f "$SU_ZIP"; echo "! No root manager installer found (KernelSU, APatch or Magisk)" >> "$SU_PROG"; echo "UPD_RESULT=nomanager"; exit 0; }
+      echo "- Installing with ${MGR%% *}" >> "$SU_PROG"
+      # the installer's output goes to the update log and, line by line, to the live progress file
+      SU_RC="$SU_PROG.rc"; rm -f "$SU_RC"
+      { $MGR "$SU_ZIP" 2>&1; echo $? > "$SU_RC"; } | tee "$SU_LOG" >> "$SU_PROG"
+      SU_EXIT=$(cat "$SU_RC" 2>/dev/null); rm -f "$SU_RC"
+      if [ "${SU_EXIT:-1}" = 0 ]; then
         # customize.sh clears the reboot flag on a hot install and sets it when the Zygisk code changed.
         SU_ADB="${RKP_TEST_ADB:-/data/adb}"
-        if [ -f "$SU_ADB/rkp_mfr_auto.reboot" ]; then echo "UPD_APPLY=reboot"; else
+        if [ -f "$SU_ADB/rkp_mfr_auto.reboot" ]; then
+          echo "- Done: the Zygisk code changed, reboot to load it" >> "$SU_PROG"
+          echo "UPD_APPLY=reboot"
+        else
+          echo "- Finishing the hot install..." >> "$SU_PROG"
           # Hot install: customize.sh clears the manager's update marker and the staged copy in the background.
           # Wait for that, so closing the manager right afterwards cannot cut it off.
           n=0
           while { [ -f "$SU_ADB/modules/rkp_mfr_auto/update" ] || [ -d "$SU_ADB/modules_update/rkp_mfr_auto" ]; } && [ "$n" -lt 15 ]; do sleep 1; n=$((n + 1)); done
+          echo "- Done: live now, no reboot needed" >> "$SU_PROG"
           echo "UPD_APPLY=hot"
         fi
         echo "UPD_RESULT=ok"
-      else echo "UPD_RESULT=failed"; fi
+      else echo "! The installer failed (exit code ${SU_EXIT:-?}), see the lines above" >> "$SU_PROG"; echo "UPD_RESULT=failed"; fi
       rm -f "$SU_ZIP"
       ;;
     *) echo "usage: --self-update fetch <url> | install" ;;
