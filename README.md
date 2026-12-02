@@ -10,7 +10,7 @@ Instead of hardcoding `nubia` (or whatever OEM the public RKP kb is from), this 
 
 ## Supported keystore modules
 
-The module detects which keystore / attestation provider is installed and reads the keybox that provider uses:
+The module detects which keystore / attestation provider is installed and reads the keybox that provider uses. Tested on a real device with Oh My Keymint and TEESimulator; the TrickyStore family is detected the same way and reports are welcome:
 
 | Keystore module | Module ID | Keybox location |
 | --- | --- | --- |
