@@ -19,6 +19,8 @@
       --ok-soft: rgba(21, 128, 61, 0.12);
       --warn: #b45309;
       --warn-soft: rgba(180, 83, 9, 0.12);
+      --bad: #b91c1c;
+      --bad-soft: rgba(185, 28, 28, 0.10);
       --info: #4b5563;
       --info-soft: rgba(75, 85, 99, 0.12);
       --nav-bg: rgba(255, 255, 255, 0.94);
@@ -44,6 +46,8 @@
         --ok-soft: rgba(74, 222, 128, 0.14);
         --warn: #fbbf24;
         --warn-soft: rgba(251, 191, 36, 0.14);
+        --bad: #f87171;
+        --bad-soft: rgba(248, 113, 113, 0.14);
         --info: #a1a9b8;
         --info-soft: rgba(161, 169, 184, 0.14);
         --nav-bg: rgba(26, 29, 36, 0.95);
@@ -66,6 +70,8 @@
       --ok-soft: rgba(74, 222, 128, 0.14);
       --warn: #fbbf24;
       --warn-soft: rgba(251, 191, 36, 0.14);
+      --bad: #f87171;
+      --bad-soft: rgba(248, 113, 113, 0.14);
       --info: #a1a9b8;
       --info-soft: rgba(161, 169, 184, 0.14);
       --nav-bg: rgba(26, 29, 36, 0.95);
@@ -87,6 +93,8 @@
       --ok-soft: rgba(74, 222, 128, 0.15);
       --warn: #fbbf24;
       --warn-soft: rgba(251, 191, 36, 0.15);
+      --bad: #f87171;
+      --bad-soft: rgba(248, 113, 113, 0.14);
       --info: #9ca3af;
       --info-soft: rgba(156, 163, 175, 0.15);
       --nav-bg: rgba(0, 0, 0, 0.96);
@@ -215,6 +223,22 @@
       padding: 16px;
       margin-bottom: 12px;
     }
+
+    .sb-card {
+      background: var(--bad-soft);
+      border: 1px solid var(--bad);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+    .sb-card .sb-title { color: var(--bad); font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+    .sb-card .sb-body { font-size: 13px; line-height: 1.5; }
+    .sb-card .sb-ack { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; font-weight: 600; }
+    .sb-card .sb-ack input { width: 20px; height: 20px; accent-color: var(--bad); flex: none; }
+    .sb-card .sb-dismiss { margin-top: 10px; }
+    .sb-card .btn-chip.danger { border-color: var(--bad); color: var(--bad); }
+    .sb-card .btn-chip.danger:disabled { opacity: 0.45; }
 
     .status-banner {
       display: flex;
@@ -738,6 +762,13 @@
         </div>
       </div>
 
+      <div id="sbHome" class="sb-card" style="display:none;" role="alert">
+        <div class="sb-title" data-i18n="sb.title">StrongBox detected on this phone</div>
+        <div class="sb-body" data-i18n="sb.body">Your phone supports StrongBox (hardware-backed keystore). RKP Manufacturer Auto-Match only matches the manufacturer props to your keybox; it does not provide or fix StrongBox attestation. Detector apps (like Duck Detector) may still show StrongBox in red: this module is not the cause and cannot fix it, because it serves a different purpose. That part depends on your keystore module and the StrongBox keybox it serves.</div>
+        <label class="sb-ack"><input type="checkbox" id="sbAck" /><span data-i18n="sb.ack">I understand.</span></label>
+        <button type="button" class="btn-chip danger sb-dismiss" id="sbDismiss" disabled data-i18n="sb.dismiss">Dismiss</button>
+      </div>
+
       <div id="compatWarn" class="suggest-box caution" style="display:none;margin:0 0 12px;"></div>
 
       <div class="card">
@@ -851,6 +882,11 @@
 
     <!-- SETTINGS TAB -->
     <section id="tab-settings" class="tab-panel">
+      <div id="sbSettings" class="sb-card" style="display:none;" role="note">
+        <div class="sb-title" data-i18n="sb.title">StrongBox detected on this phone</div>
+        <div class="sb-body" data-i18n="sb.body">Your phone supports StrongBox (hardware-backed keystore). RKP Manufacturer Auto-Match only matches the manufacturer props to your keybox; it does not provide or fix StrongBox attestation. Detector apps (like Duck Detector) may still show StrongBox in red: this module is not the cause and cannot fix it, because it serves a different purpose. That part depends on your keystore module and the StrongBox keybox it serves.</div>
+      </div>
+
       <div class="card">
         <div class="card-title" data-i18n="settings.debugCard">Debug Logging</div>
         <div class="setting-row">
@@ -1028,6 +1064,10 @@
       "status.checkingDesc": "Reading active keybox and current manufacturer props.",
       "card.keybox": "Keybox Check",
       "card.apps": "Detected Apps",
+      "sb.title": "StrongBox detected on this phone",
+      "sb.body": "Your phone supports StrongBox (hardware-backed keystore). RKP Manufacturer Auto-Match only matches the manufacturer props to your keybox; it does not provide or fix StrongBox attestation. Detector apps (like Duck Detector) may still show StrongBox in red: this module is not the cause and cannot fix it, because it serves a different purpose. That part depends on your keystore module and the StrongBox keybox it serves.",
+      "sb.ack": "I understand.",
+      "sb.dismiss": "Dismiss",
       "rec.title": "Recommended modules",
       "rec.omkui.desc": "WebUI for Oh My Keymint: targets, trust, device, filter and keyboxes. The recommended pair.",
       "rec.installed": "Installed {version}",
@@ -1180,6 +1220,10 @@
       "status.checkingDesc": "正在读取当前密钥库与厂商属性。",
       "card.keybox": "密钥库检查",
       "card.apps": "检测到的应用",
+      "sb.title": "检测到本机支持 StrongBox",
+      "sb.body": "你的手机支持 StrongBox（硬件级密钥库）。RKP Manufacturer Auto-Match 只负责让厂商属性与你的 keybox 保持一致，并不提供或修复 StrongBox 认证。检测器应用（如 Duck Detector）仍可能把 StrongBox 显示为红色：原因不在本模块，本模块用途不同，也无法修复。这取决于你的密钥库模块及其提供的 StrongBox keybox。",
+      "sb.ack": "我已了解。",
+      "sb.dismiss": "关闭提示",
       "rec.title": "推荐模块",
       "rec.omkui.desc": "Oh My Keymint 的 WebUI：目标、信任、设备、过滤和 keybox。推荐搭配。",
       "rec.installed": "已安装 {version}",
@@ -2146,6 +2190,31 @@
     showToast(t("toast.refreshed"));
   });
 
+  // StrongBox: a phone that has it gets a red notice. This module only matches manufacturer props; it does not fix
+  // StrongBox attestation. The Home card stays until "I understand." is ticked and Dismiss is pressed (remembered in a
+  // file); the Settings card is always shown.
+  var SB_ACK_FILE = "/data/adb/rkp_mfr_auto.strongbox_ack";
+  function loadStrongbox() {
+    var cmd = 'sb=0; case "$(pm has-feature android.hardware.strongbox_keystore 2>/dev/null || cmd package has-feature android.hardware.strongbox_keystore 2>/dev/null)" in *true*) sb=1;; esac; ' +
+      '[ "$sb" = 0 ] && ls /vendor/etc/permissions /system/etc/permissions /odm/etc/permissions 2>/dev/null | grep -qi strongbox && sb=1; ' +
+      'ack=0; [ -f "' + SB_ACK_FILE + '" ] && ack=1; echo "SB=$sb ACK=$ack"';
+    ksuExec(cmd).then(function (res) {
+      var has = /SB=1/.test(res.stdout), acked = /ACK=1/.test(res.stdout);
+      document.getElementById("sbSettings").style.display = has ? "block" : "none";
+      document.getElementById("sbHome").style.display = has && !acked ? "block" : "none";
+    });
+  }
+  (function () {
+    var box = document.getElementById("sbAck"), btn = document.getElementById("sbDismiss");
+    box.addEventListener("change", function () { btn.disabled = !box.checked; });
+    btn.addEventListener("click", function () {
+      if (!box.checked) return;
+      ksuExec('touch "' + SB_ACK_FILE + '"').then(function () {
+        document.getElementById("sbHome").style.display = "none";
+      });
+    });
+  })();
+
   (function init() {
     try {
       var stored = localStorage.getItem(LANG_KEY);
@@ -2161,6 +2230,7 @@
     applyTheme(theme, false);
 
     loadStatus();
+    loadStrongbox();
     refineLangFromSystem();
   })();
 })();
