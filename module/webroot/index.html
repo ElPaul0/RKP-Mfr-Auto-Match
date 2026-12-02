@@ -414,7 +414,9 @@
     .app-icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
     .app-icon.has-img img { opacity: 1; }
     .app-icon.has-img .ph { display: none; }
-    .app-item .info { min-width: 0; flex: 1; }
+    /* not ".info": that name is also the grey pill ("pill info"), which then stretched across the row */
+    .app-item .app-info { min-width: 0; flex: 1; }
+    .app-item > .pill { flex: none; }
     .manual-add { margin: 2px 0 12px; }
     .bk-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
     .bk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface-alt); border-radius: 10px; padding: 9px 12px; }
@@ -423,7 +425,7 @@
     .bk-row .bk-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
     .manual-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
     .manual-row .search-input { margin: 0; flex: 1; min-width: 0; }
-    .app-item .info .app-name { font-size: 14px; word-break: break-word; }
+    .app-item .app-info .app-name { font-size: 14px; word-break: break-word; }
 
     .suggest-box {
       margin-top: 10px;
@@ -875,11 +877,12 @@
         <div class="card-title" data-i18n="rec.title">Recommended modules</div>
         <div class="app-list">
           <div class="app-item">
-            <div>
+            <div class="app-info">
               <div class="app-name">OhMyKeymint-webui-addon</div>
               <div class="setting-desc" style="margin:2px 0 0;" data-i18n="rec.omkui.desc">WebUI for Oh My Keymint: targets, trust, device, filter and keyboxes. The recommended pair.</div>
+              <!-- under the text: a long canary version next to it squeezed the description into a narrow column -->
+              <span id="recOmkUi" class="pill warn" style="margin-top:6px;word-break:break-all;">...</span>
             </div>
-            <span id="recOmkUi" class="pill warn" style="white-space:nowrap; flex-shrink:0;">...</span>
           </div>
         </div>
         <div id="recOmkUiActions" style="display:none; margin-top:10px;">
@@ -1975,7 +1978,7 @@
     if (detectedApps.length > 0) {
       html += '<div class="app-list">';
       detectedApps.forEach(function (a) {
-        html += '<div class="app-item"><div><div class="app-name">' + escapeHtml(a.label) +
+        html += '<div class="app-item">' + appIconHtml(a.pkg) + '<div class="app-info"><div class="app-name">' + escapeHtml(a.label) +
           '</div><div class="app-pkg">' + escapeHtml(a.pkg) + '</div></div><span class="pill info">' +
           escapeHtml(t("common.detector")) + "</span></div>";
       });
@@ -2461,7 +2464,7 @@
       var badge = a.missing ? '<span class="pill warn">' + escapeHtml(t("apps.notInstalled")) + "</span>"
         : a.type === "sys" ? '<span class="pill info">' + escapeHtml(t("common.system")) + "</span>" : "";
       var label = appLabels[a.pkg] || "";
-      html += '<div class="app-item">' + appIconHtml(a.pkg, a.missing) + '<div class="info">' +
+      html += '<div class="app-item">' + appIconHtml(a.pkg, a.missing) + '<div class="app-info">' +
         (label && label !== a.pkg
           ? '<div class="app-name">' + escapeHtml(label) + '</div><div class="app-pkg">' + escapeHtml(a.pkg) + "</div>"
           : '<div class="app-pkg" style="color:var(--text);font-size:12px;">' + escapeHtml(a.pkg) + "</div>") +
@@ -3267,7 +3270,8 @@
   document.getElementById("manualPkg").addEventListener("keydown", function (e) { if (e.key === "Enter") manualAdd(); });
   (function () {
     // icon load / error events do not bubble: listen in the capture phase on the list
-    var wl = document.getElementById("whitelistContainer");
+    ["whitelistContainer", "appsContent"].forEach(function (id) {
+    var wl = document.getElementById(id);
     wl.addEventListener("load", function (e) {
       var img = e.target;
       if (!img || img.tagName !== "IMG") return;
@@ -3281,6 +3285,7 @@
       iconStat.failed[img.getAttribute("data-pkg")] = true;
       img.parentNode.removeChild(img);
     }, true);
+    });
   })();
   document.getElementById("showSystemToggle").addEventListener("change", function () { loadInstalledApps(); });
   document.getElementById("appSortKey").addEventListener("change", function (e) {
