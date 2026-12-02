@@ -972,6 +972,8 @@
         <pre class="log-box" id="updLog" style="display:none;max-height:160px;overflow-y:auto;white-space:pre-wrap;margin-top:8px;"></pre>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
           <button type="button" class="btn-chip primary" id="updInstallBtn" style="display:none;"></button>
+          <button type="button" class="btn-chip primary" id="updCloseNowBtn" style="display:none;" data-i18n="upd.closeNow">Close now</button>
+          <button type="button" class="btn-chip" id="updCancelBtn" style="display:none;" data-i18n="upd.closeCancel">Cancel</button>
           <button type="button" class="btn-chip" id="updCheckBtn" data-i18n="upd.check">Check for update</button>
         </div>
       </div>
@@ -1162,7 +1164,11 @@
       "upd.downloading": "Downloading {tag}...",
       "upd.installing": "Installing...",
       "upd.failed": "Update failed ({why})",
-      "upd.doneHot": "Updated to {tag}. No reboot needed: reload the WebUI. If the manager still shows the old version or WebUI, close and reopen the manager, then pull down on the Modules page to refresh it.",
+      "upd.doneHot": "Updated to {tag}. No reboot needed. The manager closes in {n}s: open it again to use the new version.",
+      "upd.closing": "Closing the manager in {n}s so it reads the new version. Open it again afterwards.",
+      "upd.closeNow": "Close now",
+      "upd.closeCancel": "Cancel",
+      "upd.closeCancelled": "Not closed. Reload the WebUI to use the new version. If the manager still shows the old version or WebUI, close and reopen the manager, then pull down on the Modules page to refresh it.",
       "upd.doneReboot": "Updated to {tag}. A reboot is needed to finish (the native code changed): tap Reboot at the top.",
       "card.conflicts": "Possible Conflicts",
       "conflict.intro": "These modules also touch the manufacturer props. If a detector still flags a mismatch, try disabling them one by one.",
@@ -1374,7 +1380,11 @@
       "upd.downloading": "正在下载 {tag}…",
       "upd.installing": "正在安装…",
       "upd.failed": "更新失败（{why}）",
-      "upd.doneHot": "已更新到 {tag}。无需重启：请重新加载 WebUI。如果管理器仍显示旧版本或旧 WebUI，请关闭并重新打开管理器，然后在模块页面下拉刷新。",
+      "upd.doneHot": "已更新到 {tag}。无需重启。管理器将在 {n} 秒后关闭：请重新打开它以使用新版本。",
+      "upd.closing": "将在 {n} 秒后关闭管理器，让它读取新版本。之后请重新打开。",
+      "upd.closeNow": "立即关闭",
+      "upd.closeCancel": "取消",
+      "upd.closeCancelled": "未关闭。请重新加载 WebUI 以使用新版本。如果管理器仍显示旧版本或旧 WebUI，请关闭并重新打开管理器，然后在模块页面下拉刷新。",
       "upd.doneReboot": "已更新到 {tag}。需要重启才能完成（原生代码已更改）：请点击顶部的重启。",
       "card.conflicts": "可能的冲突",
       "conflict.intro": "以下模块也会修改厂商属性。如果检测器仍报告不一致，请逐个禁用排查。",
@@ -2348,6 +2358,46 @@
       showToast(t("upd.checkFailed", { why: (e && e.message) || "?" }));
     });
   }
+  // After a hot update the manager keeps showing its cached copy of the module. Closing the manager app lets it read the
+  // new one when it is opened again, so a short countdown (cancellable) closes it. Only a known root manager is ever
+  // closed; for anything else the WebUI just closes itself.
+  var CLOSE_SECS = 8;
+  var MANAGER_PKGS = ["me.weishu.kernelsu", "com.rifsxd.ksunext", "com.sukisu.ultra", "me.bmax.apatch", "com.topjohnwu.magisk", "com.dergoogler.mmrl.wx", "com.dergoogler.mmrl", "io.github.a13e300.ksuwebui"];
+  var closeTimer = null;
+  var closeLeft = 0;
+  function closeButtons(on) {
+    document.getElementById("updCloseNowBtn").style.display = on ? "" : "none";
+    document.getElementById("updCancelBtn").style.display = on ? "" : "none";
+  }
+  function stopClose() {
+    if (closeTimer) { clearInterval(closeTimer); closeTimer = null; }
+    closeLeft = 0;
+    closeButtons(false);
+  }
+  function closeManager() {
+    stopClose();
+    updShow("updNote", "");
+    return ksuExec("dumpsys window 2>/dev/null | grep -m1 mCurrentFocus").then(function (res) {
+      var m = /([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)\//.exec(String(res.stdout || ""));
+      var pkg = m ? m[1] : "";
+      if (pkg && MANAGER_PKGS.indexOf(pkg) >= 0) return ksuExec("am force-stop " + pkg);
+      try {
+        if (window.ksu && typeof window.ksu.exit === "function") window.ksu.exit();
+        else window.close();
+      } catch (e) {}
+    });
+  }
+  function startClose() {
+    stopClose();
+    closeLeft = CLOSE_SECS;
+    closeButtons(true);
+    updShow("updNote", t("upd.closing", { n: closeLeft }));
+    closeTimer = setInterval(function () {
+      closeLeft -= 1;
+      if (closeLeft <= 0) { closeManager(); return; }
+      updShow("updNote", t("upd.closing", { n: closeLeft }));
+    }, 1000);
+  }
   function updResult(out) {
     var m = /UPD_RESULT=(\S+)/.exec(String(out || ""));
     return m ? m[1] : "";
@@ -2372,10 +2422,12 @@
         updShow("updLog", log);
         if (rr !== "ok") { updShow("updNote", ""); showToast(t("upd.failed", { why: rr || r2.stderr || "?" })); return; }
         updShow("updNote", "");
-        // Hot install: live now, reload the WebUI (and reopen the manager if it still shows the old version).
+        // Hot install: live now; the manager is closed after a short countdown so it reads the new version.
         // Reboot: the native Zygisk code changed; the reboot banner at the top has the Reboot button.
         var apply = /UPD_APPLY=(\S+)/.exec(String(r2.stdout || ""));
-        showToast(t(apply && apply[1] === "reboot" ? "upd.doneReboot" : "upd.doneHot", { tag: sl.tag }), 9000);
+        var needReboot = !!(apply && apply[1] === "reboot");
+        showToast(t(needReboot ? "upd.doneReboot" : "upd.doneHot", { tag: sl.tag, n: CLOSE_SECS }), 9000);
+        if (!needReboot) startClose();
         updLatest = null;
         loadInstalledVersion();
         loadStatus();
@@ -2611,6 +2663,12 @@
     renderUpdate();
   });
   document.getElementById("updCheckBtn").addEventListener("click", checkUpdate);
+  document.getElementById("updCloseNowBtn").addEventListener("click", closeManager);
+  document.getElementById("updCancelBtn").addEventListener("click", function () {
+    stopClose();
+    updShow("updNote", "");
+    showToast(t("upd.closeCancelled"), 9000);
+  });
   document.getElementById("updInstallBtn").addEventListener("click", installUpdate);
   var addonBusy = false;
   document.getElementById("recOmkUiInstall").addEventListener("click", function () {
