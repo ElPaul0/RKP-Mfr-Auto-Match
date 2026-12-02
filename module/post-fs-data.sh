@@ -1268,6 +1268,45 @@ if [ "$1" = "--mark-reboot" ]; then
   exit 0
 fi
 
+# Install the recommended WebUI addon (Najip/OhMyKeymint-webui-addon): download its latest release from GitHub (that
+# repository only), check that the zip is that module, then run the manager's own installer. Nothing is changed if any
+# step fails. Prints ADDON_RESULT=ok|<reason>.
+if [ "$1" = "--install-addon" ]; then
+  ADDON_API="https://api.github.com/repos/Najip/OhMyKeymint-webui-addon/releases"
+  ADDON_BASE="https://github.com/Najip/OhMyKeymint-webui-addon/releases/download/"
+  ADDON_ZIP="${TMPDIR:-/data/local/tmp}/omk_control_install.zip"
+  addon_get() {  # url out
+    if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 15 --max-time 180 -o "$2" "$1" 2>/dev/null
+    elif command -v wget >/dev/null 2>&1; then wget -q -O "$2" "$1" 2>/dev/null
+    else return 2; fi
+  }
+  command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 || { echo "ADDON_RESULT=nodownloader"; exit 0; }
+  rm -f "$ADDON_ZIP" "$ADDON_ZIP.json"
+  # latest full release; if there is none yet (only pre-releases), the newest release of any kind
+  addon_get "$ADDON_API/latest" "$ADDON_ZIP.json"
+  REL=$(cat "$ADDON_ZIP.json" 2>/dev/null)
+  case "$REL" in *browser_download_url*) ;; *) addon_get "$ADDON_API?per_page=5" "$ADDON_ZIP.json"; REL=$(cat "$ADDON_ZIP.json" 2>/dev/null) ;; esac
+  rm -f "$ADDON_ZIP.json"
+  [ -n "$REL" ] || { echo "ADDON_RESULT=noapi"; exit 0; }
+  URL=$(printf '%s' "$REL" | grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*\.zip"' | head -n 1 | sed 's/.*:[[:space:]]*"//; s/"$//')
+  [ -n "$URL" ] || { echo "ADDON_RESULT=noasset"; exit 0; }
+  case "$URL" in "$ADDON_BASE"*) ;; *) echo "ADDON_RESULT=badurl"; exit 0 ;; esac
+  case "$URL" in *[!A-Za-z0-9._/:+%-]*) echo "ADDON_RESULT=badurl"; exit 0 ;; esac
+  addon_get "$URL" "$ADDON_ZIP"
+  [ -s "$ADDON_ZIP" ] || { rm -f "$ADDON_ZIP"; echo "ADDON_RESULT=nodownload"; exit 0; }
+  if ! unzip -p "$ADDON_ZIP" module.prop 2>/dev/null | tr -d '\r' | grep -q '^id=omk_control$'; then
+    rm -f "$ADDON_ZIP"; echo "ADDON_RESULT=badzip"; exit 0
+  fi
+  MGR=""
+  for k in /data/adb/ksud /data/adb/ksu/bin/ksud; do [ -x "$k" ] && { MGR="$k module install"; break; }; done
+  if [ -z "$MGR" ]; then for a in /data/adb/apd /data/adb/ap/bin/apd; do [ -x "$a" ] && { MGR="$a module install"; break; }; done; fi
+  if [ -z "$MGR" ] && command -v magisk >/dev/null 2>&1; then MGR="magisk --install-module"; fi
+  [ -n "$MGR" ] || { rm -f "$ADDON_ZIP"; echo "ADDON_RESULT=nomanager"; exit 0; }
+  if $MGR "$ADDON_ZIP" >/dev/null 2>&1; then echo "ADDON_RESULT=ok"; else echo "ADDON_RESULT=failed"; fi
+  rm -f "$ADDON_ZIP"
+  exit 0
+fi
+
 if [ "$1" = "--refresh-desc" ]; then
   update_module_desc
   exit 0

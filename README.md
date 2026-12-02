@@ -31,7 +31,7 @@ Found a problem? In the WebUI open **Settings > Report Issue**. If a keystore en
 
 Installing both the original Oh My Keymint and this addon next to RKP Manufacturer Auto-Match is **optional but recommended**; the three are made to work together, and each one points to the others (the OhMyKeymint-webui-addon README recommends this module too). The installer of this module only prints a short note about them (🟢 installed / 🟡 optional, with the link); it never asks, installs or changes anything for them.
 
-The Home tab here has a **Recommended modules** card for it: 🟢 green when it is installed, 🟡 yellow with an **Install** button when it is not. The button opens the latest release page in your browser so you can download the zip.
+The Home tab here has a **Recommended modules** card for it: 🟢 green when it is installed, 🟡 yellow with an **Install** button when it is not. The button downloads the latest release from GitHub (that repository only, checked to be the addon) and installs it with your module manager, no browser needed. If it fails, nothing is changed.
 
 ## Roadmap
 

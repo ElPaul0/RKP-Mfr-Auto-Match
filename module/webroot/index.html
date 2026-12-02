@@ -1102,6 +1102,9 @@
       "rec.pending": "Installed, reboot to finish",
       "rec.missing": "Not installed",
       "rec.install": "Install",
+      "rec.installing": "Downloading and installing...",
+      "rec.done": "Installed. Close and reopen the manager, then pull down on the Modules page to refresh",
+      "rec.failed": "Could not install ({why}); nothing was changed. You can still get it from the GitHub releases page",
       "card.conflicts": "Possible Conflicts",
       "conflict.intro": "These modules also touch the manufacturer props. If a detector still flags a mismatch, try disabling them one by one.",
       "conflict.mismatch": "is {value} but should be {mfr}.",
@@ -1280,6 +1283,9 @@
       "rec.pending": "已安装，重启后完成",
       "rec.missing": "未安装",
       "rec.install": "安装",
+      "rec.installing": "正在下载并安装……",
+      "rec.done": "已安装。请关闭并重新打开管理器，然后在模块页下拉刷新",
+      "rec.failed": "无法安装（{why}），未更改任何内容。你仍可从 GitHub 发布页获取",
       "card.conflicts": "可能的冲突",
       "conflict.intro": "以下模块也会修改厂商属性。如果检测器仍报告不一致，请逐个禁用排查。",
       "conflict.mismatch": "当前为 {value}，但应为 {mfr}。",
@@ -2086,7 +2092,6 @@
   }
 
   // Recommended pair: the OMK WebUI addon. Green when installed, yellow when not.
-  var OMK_UI_RELEASES = "https://github.com/Najip/OhMyKeymint-webui-addon/releases/latest";
   function loadRecommended() {
     var cmd = 'L=/data/adb/modules/omk_control; P=/data/adb/modules_update/omk_control; ' +
       'if [ -f "$P/module.prop" ]; then echo "pending|$(sed -n "s/^version=//p" "$P/module.prop" | head -n 1)"; ' +
@@ -2309,8 +2314,22 @@
     return exportLog("--export-log", "toast.exportedPrivate");
   });
 
+  var addonBusy = false;
   document.getElementById("recOmkUiInstall").addEventListener("click", function () {
-    openExternalUrl(OMK_UI_RELEASES);
+    if (addonBusy) return;
+    addonBusy = true;
+    var btn = document.getElementById("recOmkUiInstall");
+    btn.disabled = true;
+    showToast(t("rec.installing"));
+    ksuExec(runScriptCmd("--install-addon")).then(function (res) {
+      var m = /ADDON_RESULT=(\S+)/.exec(String(res.stdout || ""));
+      var r = m ? m[1] : "failed";
+      if (r === "ok") showToast(t("rec.done"));
+      else showToast(t("rec.failed", { why: r }));
+      addonBusy = false;
+      btn.disabled = false;
+      loadRecommended();
+    });
   });
   document.getElementById("reportIssueBtn").addEventListener("click", function () {
     document.getElementById("reportConfirm").style.display = "flex";
