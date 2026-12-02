@@ -6,78 +6,24 @@ Simple KSU / APatch / Magisk module to auto-match manufacturer props with your a
 
 Instead of hardcoding `nubia` (or whatever OEM the public RKP kb is from), this reads `map[3]` straight from the keybox that your keystore module actually uses at boot, and applies it via `resetprop`, with Zygisk handling Pixel Camera / whitelisted app restore. It keeps working when you switch to a different public RKP keybox later.
 
-## Supported keystore modules
+## Quick start
 
-The module detects which keystore / attestation provider is installed and reads the keybox that provider uses. Tested on a real device with Oh My Keymint, the ITxiao6666 fork of it, and TEESimulator. It may support other engines too (the TrickyStore family is detected the same way). **If an engine does not work for you, please report it** with the **Report Issue** button in Settings:
+1. Have a Zygisk provider (ReZygisk, Zygisk Next, BreZygisk, NeoZygisk, Magisk Zygisk, ...) and a keystore module (the original [Oh My Keymint](https://github.com/qwq233/OhMyKeymint) is preferred; TrickyStore, TrickyStore OSS, TEESimulator and TEESimulator-RS are detected too).
+2. Flash the zip from Releases in KSU / APatch / Magisk. Updates install hot; reboot only when the module card asks for it.
+3. Open the module WebUI to see what was detected. If your keybox is not RKP, or your phone already matches, the module touches nothing.
 
-| Keystore module | Module ID | Keybox location |
-| --- | --- | --- |
-| [Oh My Keymint](https://github.com/qwq233/OhMyKeymint) (original by James Clef / qwq233, preferred) | `oh_my_keymint` | `/data/misc/keystore/omk/keybox.xml` |
-| Oh My Keymint forks (for example [ITxiao6666/OhMyKeymint](https://github.com/ITxiao6666/OhMyKeymint)) | `oh_my_keymint` | `/data/misc/keystore/omk/keybox.xml` (same layout, still supported) |
-| [TrickyStore](https://github.com/5ec1cff/TrickyStore) | `tricky_store` | `/data/adb/tricky_store/keybox.xml` |
-| [TrickyStore OSS](https://github.com/beakthoven/TrickyStoreOSS) | `tricky_store` | `/data/adb/tricky_store/keybox.xml` (+ `[file.xml]` headers in `target.txt`) |
-| [TEESimulator-RS](https://github.com/Enginex0/TEESimulator-RS) | `tricky_store` | `/data/adb/tricky_store/keybox.xml` (+ `[file.xml]` headers in `target.txt`) |
-| [TEESimulator](https://github.com/JingMatrix/TEESimulator) | `teesim` | keybox referenced by every profile in `/data/adb/teesim/config.json` |
-| Unknown / legacy setup | - | `/data/adb/TEESimulator/keybox.xml`, `/data/adb/omk/keybox.xml` |
+Found a problem? In the WebUI open **Settings > Report Issue**. If a keystore engine does not work for you, please report that too.
 
-How the active keybox is chosen:
+## Docs
 
-- **Enabled modules win over paths that only exist.** A leftover Oh My Keymint keybox no longer overrides an enabled TrickyStore / TEESimulator install, which used to apply the wrong manufacturer.
-- **The highest-priority enabled module is authoritative** (TEESimulator, then the TrickyStore family, then Oh My Keymint). Its keyboxes are checked in order and the first RKP keybox with `map[3]` is applied.
-- **Multi-keybox setups are understood.** TEESimulator profiles and TrickyStore / TEESimulator-RS `[file.xml]` headers are all parsed, so an alternate keybox is still found.
-- **Conflicts are reported.** If more than one keystore module is enabled, or the keyboxes in use declare different manufacturers, the WebUI shows a compatibility warning instead of silently picking one.
-- **Disabled modules are not used.** If the only keystore module is disabled, the module waits instead of spoofing from stale data.
-
-The **original Oh My Keymint by qwq233 is the preferred setup** and the one the recommended WebUI addon below is built for. Forks of it keep working here: they share the module id and keybox location, the WebUI names the fork's author so you can tell which one is installed, and nothing about the manufacturer matching changes.
-
-Only one keystore module should stay active: they hook the same keystore path, and installing a second one usually disables or breaks the first.
-
-## What it does
-
-On boot (`post-fs-data`), it discovers the active keystore module and its keybox (see the table above), grabs the RKP manufacturer from the cert extension (`1.3.6.1.4.1.11129.2.1.30`, `map[3]`) using BusyBox `awk`/`base64`/`od`, and works together with **Zygisk** (required: ReZygisk, Zygisk Next, BreZygisk, NeoZygisk, Magisk Zygisk, or any compatible Zygisk provider):
-- **Default mode**: sets `ro.product.manufacturer` to the RKP manufacturer via `resetprop -n`; `ro.product.manufacturer_for_attestation` follows the same value unless Oh My Keymint is active, in which case it follows OMK's `config.toml` (see below). Detectors pass natively while our Zygisk `.so` immediately calls `DLCLOSE_MODULE_LIBRARY` (leaving zero Zygisk maps in normal apps / detectors).
-- **Pixel Camera**: only the real Pixel Camera (`com.google.android.GoogleCamera`) on a real Google Pixel or a Pixel based ROM gets your stock manufacturer back (`Build.MANUFACTURER` + native props) so it doesn't crash. GCam ports and OEM cameras are left alone, they don't need it.
-- **User-whitelisted apps**: any app you toggle on in the WebUI **Apps** tab (saved in `/data/adb/rkp_mfr_auto.exclude`) gets a stealth Java `Build.MANUFACTURER` restore and immediately calls `DLCLOSE_MODULE_LIBRARY` so no resident PLT hook or `.so` map is left in `/proc/self/maps`.
-- **Blacklist mode** (WebUI **Apps** tab, whitelist is the default): the toggle at the top of the app list flips the list. In blacklist mode every app gets its real manufacturer back except the apps you turn on, which keep seeing the spoofed one. The mode is saved in `/data/adb/rkp_mfr_auto.mode`. Some packages are hardcoded and the list cannot change them: detector apps and Google's core packages (Play services, Play Store, GSF) always see the spoofed value, and Pixel Camera stays with its own fixer. The mode needs the updated Zygisk library, so reboot once after updating.
-- **Detector apps**: Duck Detector, Key Attestation, Momo and the other known detectors get the keybox manufacturer in their own process (`Build.MANUFACTURER` and `Build.MANUFACTURER_FOR_ATTESTATION`) and immediately unload, so their RKP manufacturer checks see one consistent value even when the global attestation-ID property follows OMK.
-- Updates the module description on the KSU / APatch / Magisk module page with the detected keystore module, Zygisk backend and RKP status.
-
-With **Oh My Keymint**, the attestation-ID property (`ro.product.manufacturer_for_attestation`) is aligned with OMK's `config.toml [device] manufacturer` instead of the keybox `map[3]`. OMK validates the IDs requested by keystore2 against that file; sending the keybox manufacturer makes key generation fail with `CANNOT_ATTEST_IDS` and Play Integrity drops to BASIC. The global `ro.product.manufacturer` still follows `map[3]`, and the WebUI shows both values when they differ.
-
-If your keybox is not RKP (no `map[3]`) or your phone already matches, it won't touch anything.
-
-## Install & hot-install
-
-Flash the zip from Releases in KSU / APatch / Magisk. If an old hardcoded module like `rkp_nubia` is still present, `customize.sh` disables it non-destructively (it can be re-enabled from the manager) so both modules do not fight over `ro.product.manufacturer`.
-
-- If you are updating from a previous version and the Zygisk native libraries did not change (WebUI / script-only updates), `customize.sh` hot-installs directly into `/data/adb/modules/rkp_mfr_auto` and clears KernelSU's pending `update` marker so the WebUI stays accessible right away without a reboot.
-- On a first install, whenever the Zygisk `.so` changes, or when an update has to reset an old Zygisk setting, it installs the normal way and the module card asks for a reboot.
-- You can also tap **Hot Apply** in the WebUI after swapping keyboxes or switching keystore modules.
-- Removing the module runs `uninstall.sh`, which deletes `/data/adb/rkp_mfr_auto.*` and the private export directory. Props return to their stock values on the next reboot.
-
-Check what got detected:
-```sh
-su -c cat /data/adb/modules/rkp_mfr_auto/last.log
-```
-
-Test detection without changing props:
-```sh
-su -c "/data/adb/ksu/bin/busybox sh /data/adb/modules/rkp_mfr_auto/post-fs-data.sh --dry-run"
-```
-
-`--dry-run` prints the detected keystore module, every keybox that was inspected, the chosen `map[3]` manufacturer and any compatibility warnings.
-
-## WebUI
-
-Open the module WebUI from KSU / APatch Manager:
-- **Home**: shows Zygisk backend status, the detected keystore module, keybox type (tells you if it's not an RKP keybox so the module isn't needed), detected `map[3]` manufacturer, installed detector apps, a **Recommended modules** card (see below), a "Pixel Camera detected, fix applied" line when it applies, current props, a read-only **Props Health Check** card comparing `system` / `vendor` / `odm` / `product` manufacturer props and `ro.build.fingerprint` against `ro.product.manufacturer`, boot log, and a **Hot Apply** button. Compatibility warnings (multiple keystore modules, conflicting manufacturers, TEESimulator manufacturer overrides, unsafe `map[3]` values) appear here too, and a **Possible Conflicts** card lists other enabled modules that set or mention the manufacturer props or shows props that were changed after this module.
-- **Apps**: editable whitelist of installed apps excluded from spoofing, or switch it to a blacklist (every app except the ones you pick; whitelist is the default). Search and a system-apps toggle; no reboot required. Pixel Camera is handled on its own and doesn't show up here.
-- **Settings**:
-  - **Debug logging** (off by default; no reboot required) with **Capture Snapshot**, **Export Log** (root-only copy at `/data/adb/rkp_mfr_auto_export/`, mode 0600), **Report Issue** (opens a pre-filled GitHub bug report), **Refresh**, **Copy**, and **Clear**.
-  - **Language** (`System`, `简体中文`, `English`) — follows the system language by default and can be overridden per device.
-  - **Color Theme** (`System`, `Light`, `Dark`, `AMOLED` — no reboot required) and GitHub links.
-
-The WebUI is fully translated into English and Simplified Chinese; missing strings fall back to English.
+| Page | What is in it |
+| --- | --- |
+| [Keystore modules](docs/keystore.md) | Supported modules, keybox locations, how the active keybox is chosen |
+| [How it works](docs/how-it-works.md) | Props, Zygisk per-app restore, whitelist / blacklist mode, detector apps, Oh My Keymint attestation IDs |
+| [Install](docs/install.md) | Install, hot-install, update, uninstall, dry-run |
+| [WebUI](docs/webui.md) | Home, Apps and Settings tabs |
+| [Notes](docs/notes.md) | Pixel Camera, strict banking / UPI apps |
+| [Roadmap](docs/roadmap.md) | What is planned and why |
 
 ## Recommended pair
 
@@ -86,13 +32,6 @@ The WebUI is fully translated into English and Simplified Chinese; missing strin
 Installing both the original Oh My Keymint and this addon next to RKP Manufacturer Auto-Match is **optional but recommended**; the three are made to work together, and each one points to the others (the OhMyKeymint-webui-addon README recommends this module too). The installer of this module only prints a short note about them (🟢 installed / 🟡 optional, with the link); it never asks, installs or changes anything for them.
 
 The Home tab here has a **Recommended modules** card for it: 🟢 green when it is installed, 🟡 yellow with an **Install** button when it is not. The button opens the latest release page in your browser so you can download the zip.
-
-## Notes on Pixel Camera & strict banking / UPI apps
-
-- **Pixel Camera**: detected only on a real Pixel (brand / system manufacturer is `google`) or a Pixel based ROM. That means any of: the Google `com.google.android.feature.PIXEL_EXPERIENCE` flag is there, Pixel Camera comes preinstalled in the ROM, or the ROM's own props show it's PixelOS, Pixel Experience, Evolution X, Project Elixir, DerpFest, Infinity-X, PixelPlusUI, YAAP, AfterLife, Pixel Extended, Project Blaze, Voltage or Statix. Lineage based ROMs (crDroid etc.) without Pixel Camera built in are skipped. Check Home for "Pixel Camera detected, fix applied". If some other camera app crashes for you, just turn it on in the **Apps** whitelist.
-- **Strict banking / UPI apps**:
-  1. Toggle the app on in the **Apps** whitelist and force-stop/reopen it. User-whitelisted apps use stealth Java restore + immediate `dlclose` so no Zygisk `.so` stays mapped in memory.
-  2. If you still hit issues, turn on **Enable debug log** in Settings, reproduce the issue once, then tap **Report Issue** (opens a pre-filled GitHub bug report) or **Copy** and paste the log into your report.
 
 ## Roadmap
 
@@ -106,8 +45,8 @@ Easiest first. Details in [docs/roadmap.md](docs/roadmap.md).
 - [x] Oh My Keymint / TrickyStore / TrickyStore OSS / TEESimulator / TEESimulator-RS detection and keybox discovery
 - [x] English + Simplified Chinese WebUI that follows the system language
 - [x] Report issue button with prefilled fields
-- [ ] Attestation-only test mode
 - [x] Props health check in WebUI
+- [ ] Attestation-only test mode
 - [ ] Read-only keybox / OMK audit helper
 - [ ] Zygisk Next (ZN) API mode
 - [ ] Keep up with detector changes

@@ -1,0 +1,16 @@
+# 工作原理
+
+[README](../../README.zh-CN.md) · [English](../how-it-works.md) · **简体中文**
+
+开机时（`post-fs-data`），模块先检测当前生效的密钥库模块及其密钥库（见[密钥库模块](keystore.md)），然后用 BusyBox 的 `awk` / `base64` / `od` 从证书扩展（`1.3.6.1.4.1.11129.2.1.30`，`map[3]`）中提取 RKP 厂商，并与 **Zygisk** 配合（必需：ReZygisk、Zygisk Next、BreZygisk、NeoZygisk、Magisk Zygisk，或任何兼容的 Zygisk 提供者）：
+
+- **默认模式**：通过 `resetprop -n` 将 `ro.product.manufacturer` 设为 RKP 厂商；当 Oh My Keymint 未启用时，`ro.product.manufacturer_for_attestation` 也设为同一值，启用时则跟随 OMK 的 `config.toml`。这样检测器可在无 Zygisk 映射的情况下通过；我们的 Zygisk `.so` 会立即调用 `DLCLOSE_MODULE_LIBRARY`（普通应用 / 检测器中不残留任何 Zygisk 映射）。
+- **Pixel 相机**：仅当真实 Pixel 相机（`com.google.android.GoogleCamera`）安装在真正的 Google Pixel 或基于 Pixel 的 ROM 上时，才恢复原始厂商（`Build.MANUFACTURER` + native 属性），以避免崩溃。GCam 移植版和 OEM 相机不做处理。
+- **用户白名单应用**：在 WebUI **应用** 页开启的应用（保存在 `/data/adb/rkp_mfr_auto.exclude`）会通过隐蔽的 Java `Build.MANUFACTURER` 恢复，并立即调用 `DLCLOSE_MODULE_LIBRARY`，因此 `/proc/self/maps` 中不会残留常驻的 PLT hook 或 `.so` 映射。
+- **黑名单模式**（WebUI **应用** 页，默认是白名单）：应用列表顶部的开关会反转列表含义。黑名单模式下，除了你开启的应用（仍看到伪装后的厂商）以外，所有应用都会恢复其真实厂商。模式保存在 `/data/adb/rkp_mfr_auto.mode`。部分包是写死的，列表无法改变它们：检测器应用和 Google 核心包（Play 服务、Play 商店、GSF）始终看到伪装值，Pixel 相机仍由其专属修复处理。该模式需要更新后的 Zygisk 库，更新后请重启一次。
+- **检测器应用**：Duck Detector、Key Attestation、Momo 等已知检测器会在自身进程内拿到 keybox 厂商（`Build.MANUFACTURER` 和 `Build.MANUFACTURER_FOR_ATTESTATION`），随后立即卸载，因此即使全局认证 ID 属性跟随 OMK，它们的 RKP 厂商检查仍会看到一致的值。
+- 在 KSU / APatch / Magisk 模块页面更新描述，显示检测到的密钥库模块、Zygisk 后端和 RKP 状态。
+
+使用 **Oh My Keymint** 时，认证 ID 属性（`ro.product.manufacturer_for_attestation`）会对齐 OMK `config.toml [device] manufacturer`，而不是 keybox 的 `map[3]`。OMK 会用该文件校验 keystore2 请求的认证 ID；如果发送 keybox 厂商，密钥生成会以 `CANNOT_ATTEST_IDS` 失败，Play Integrity 掉到 BASIC。全局 `ro.product.manufacturer` 仍然跟随 `map[3]`，两者不一致时 WebUI 会同时显示并给出说明。
+
+如果密钥库不是 RKP（没有 `map[3]`），或手机已经匹配，则不会修改任何内容。

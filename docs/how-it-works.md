@@ -1,0 +1,15 @@
+# How it works
+
+[README](../README.md) · **English** · [简体中文](zh-CN/how-it-works.md)
+
+On boot (`post-fs-data`), it discovers the active keystore module and its keybox (see [Keystore modules](keystore.md)), grabs the RKP manufacturer from the cert extension (`1.3.6.1.4.1.11129.2.1.30`, `map[3]`) using BusyBox `awk`/`base64`/`od`, and works together with **Zygisk** (required: ReZygisk, Zygisk Next, BreZygisk, NeoZygisk, Magisk Zygisk, or any compatible Zygisk provider):
+- **Default mode**: sets `ro.product.manufacturer` to the RKP manufacturer via `resetprop -n`; `ro.product.manufacturer_for_attestation` follows the same value unless Oh My Keymint is active, in which case it follows OMK's `config.toml` (see below). Detectors pass natively while our Zygisk `.so` immediately calls `DLCLOSE_MODULE_LIBRARY` (leaving zero Zygisk maps in normal apps / detectors).
+- **Pixel Camera**: only the real Pixel Camera (`com.google.android.GoogleCamera`) on a real Google Pixel or a Pixel based ROM gets your stock manufacturer back (`Build.MANUFACTURER` + native props) so it doesn't crash. GCam ports and OEM cameras are left alone, they don't need it.
+- **User-whitelisted apps**: any app you toggle on in the WebUI **Apps** tab (saved in `/data/adb/rkp_mfr_auto.exclude`) gets a stealth Java `Build.MANUFACTURER` restore and immediately calls `DLCLOSE_MODULE_LIBRARY` so no resident PLT hook or `.so` map is left in `/proc/self/maps`.
+- **Blacklist mode** (WebUI **Apps** tab, whitelist is the default): the toggle at the top of the app list flips the list. In blacklist mode every app gets its real manufacturer back except the apps you turn on, which keep seeing the spoofed one. The mode is saved in `/data/adb/rkp_mfr_auto.mode`. Some packages are hardcoded and the list cannot change them: detector apps and Google's core packages (Play services, Play Store, GSF) always see the spoofed value, and Pixel Camera stays with its own fixer. The mode needs the updated Zygisk library, so reboot once after updating.
+- **Detector apps**: Duck Detector, Key Attestation, Momo and the other known detectors get the keybox manufacturer in their own process (`Build.MANUFACTURER` and `Build.MANUFACTURER_FOR_ATTESTATION`) and immediately unload, so their RKP manufacturer checks see one consistent value even when the global attestation-ID property follows OMK.
+- Updates the module description on the KSU / APatch / Magisk module page with the detected keystore module, Zygisk backend and RKP status.
+
+With **Oh My Keymint**, the attestation-ID property (`ro.product.manufacturer_for_attestation`) is aligned with OMK's `config.toml [device] manufacturer` instead of the keybox `map[3]`. OMK validates the IDs requested by keystore2 against that file; sending the keybox manufacturer makes key generation fail with `CANNOT_ATTEST_IDS` and Play Integrity drops to BASIC. The global `ro.product.manufacturer` still follows `map[3]`, and the WebUI shows both values when they differ.
+
+If your keybox is not RKP (no `map[3]`) or your phone already matches, it won't touch anything.
