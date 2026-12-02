@@ -100,6 +100,8 @@ if [ "$CAN_HOT_INSTALL" = "1" ]; then
   [ -f "$MODPATH/uninstall.sh" ] && cp -f "$MODPATH/uninstall.sh" "$LIVE_DIR/uninstall.sh"
   [ -f "$MODPATH/zygisk/src.sha256" ] && cp -f "$MODPATH/zygisk/src.sha256" "$LIVE_DIR/zygisk/src.sha256"
   chmod 0755 "$LIVE_DIR/post-fs-data.sh" "$LIVE_DIR/service.sh"
+  # Our own HTTPS downloader (scripts use it for every GitHub download; stock Android has no curl or wget).
+  if [ -f "$MODPATH/bin/dl.jar" ]; then mkdir -p "$LIVE_DIR/bin" && cp -f "$MODPATH/bin/dl.jar" "$LIVE_DIR/bin/dl.jar" && chmod 0644 "$LIVE_DIR/bin/dl.jar"; fi
 
   # Swap the WebUI through a staging directory. If staging or the final rename
   # fails, the previous WebUI stays in place instead of being deleted first.
