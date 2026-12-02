@@ -23,6 +23,10 @@ WebUI 的 **设置 > 更新** 仅在你点击 **检查更新** 时才会查询 G
 
 下载只接受本仓库发布页的文件，并在安装前确认它是本模块（`id=rkp_mfr_auto`）；任何一步失败都不会更改任何内容。安装器输出保存在 `/data/adb/rkp_mfr_auto.update.log`。上面的常规规则仍然适用，完成后会弹出提示说明结果：**热安装**（仅 WebUI / 脚本的更新，立即生效；管理器会缓存模块列表，所以倒数 8 秒后 WebUI 会替你关闭管理器应用，再次打开即可看到新版本；**取消**可保持打开，**立即关闭**可跳过等待；只会关闭已知的 root 管理器，其他情况只关闭 WebUI），或**需要重启**（Zygisk 代码有变化：WebUI 顶部会出现重启提示条）。
 
+## 下载
+
+原生 Android 没有可供 shell 脚本使用的 `curl` 或 `wget`，所以从 GitHub 更新和安装时使用模块自带的小型下载器 `bin/dl.jar`（约 3 KB，源码在 `tools/dl`，为这些模块编写）。它通过 Android 内置的 `app_process` 运行，使用手机自身的 HTTPS 和系统证书，不包含任何第三方代码。只允许 `https`（包括重定向）。如果它失败，会依次尝试 `curl`、Root 管理器自带 busybox 的 `wget` 以及 PATH 中的 `wget`。下载失败时会显示每个工具的结果，例如 `nodownload: dex: UnknownHostException ...`。
+
 检查检测结果：
 ```sh
 su -c cat /data/adb/modules/rkp_mfr_auto/last.log

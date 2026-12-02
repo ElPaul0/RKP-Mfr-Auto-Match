@@ -23,6 +23,10 @@ Every push to `main` publishes a pre-release tagged `vX.Y.Z-canary-<commit>` (so
 
 The download only accepts files from this repository's releases and is checked to be this module (`id=rkp_mfr_auto`) before anything is installed; if a step fails nothing is changed. The installer output is kept in `/data/adb/rkp_mfr_auto.update.log`. The normal rules above apply, and a message tells you how the update ended: **hot** (WebUI / script-only update, live right away; the manager keeps a cached copy of the module list, so after an 8 second countdown the WebUI closes the manager app for you and you open it again to see the new version; **Cancel** keeps it open, **Close now** skips the wait; only a known root manager is ever closed, anything else just closes the WebUI) or **reboot needed** (the Zygisk code changed: the Reboot banner at the top of the WebUI appears).
 
+## Downloads
+
+Stock Android has no `curl` or `wget` for shell scripts, so updates and installs from GitHub use the module's own tiny downloader, `bin/dl.jar` (about 3 KB, source in `tools/dl`, written for these modules). It runs with Android's built-in `app_process` and uses the phone's own HTTPS stack and system certificates, so nothing third-party is bundled. Only `https` is allowed, also for redirects. If it fails, `curl`, the root manager's busybox `wget` and a `wget` on the PATH are tried. A failed download says what each one answered, for example `nodownload: dex: UnknownHostException ...`.
+
 Check what got detected:
 ```sh
 su -c cat /data/adb/modules/rkp_mfr_auto/last.log

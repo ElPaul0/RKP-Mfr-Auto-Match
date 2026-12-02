@@ -1268,26 +1268,34 @@ if [ "$1" = "--mark-reboot" ]; then
   exit 0
 fi
 
-# Downloader. Stock Android has no curl and no wget on its PATH, so after curl this tries the busybox that comes with the
-# root manager (KernelSU, APatch, Magisk); its wget handles https and follows GitHub's redirects.
+# Downloader. Stock Android has no curl or wget for shell scripts, so the first choice is our own tiny downloader
+# (bin/dl.jar, source in tools/dl): it runs with Android's app_process and uses the phone's own HTTPS stack and
+# certificates. Then curl, then the busybox of the root manager (KernelSU, APatch, Magisk) and a wget on the PATH.
+# On failure DL_ERR says what each one answered.
+DL_JAR="${DL_JAR:-${0%/*}/bin/dl.jar}"
+DL_APP="${DL_APP:-/system/bin/app_process}"
 dl_tools() {
+  [ -f "$DL_JAR" ] && [ -x "$DL_APP" ] && echo dex
   command -v curl >/dev/null 2>&1 && echo curl
   for _b in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox $(command -v busybox 2>/dev/null); do
     [ -x "$_b" ] && echo "$_b"
   done
   command -v wget >/dev/null 2>&1 && echo wget
 }
-dl_get() {  # url out: 0 when the file arrived and is not empty
+dl_get() {  # url out [accept]: 0 when the file arrived and is not empty
+  DL_ERR=""
   for _t in $(dl_tools); do
     rm -f "$2"
     case "$_t" in
-      curl) curl -fsSL --connect-timeout 15 --max-time 180 -o "$2" "$1" 2>/dev/null ;;
-      wget) wget -q -T 30 -O "$2" "$1" 2>/dev/null ;;
-      *)    "$_t" wget -q -T 30 -O "$2" "$1" 2>/dev/null ;;
+      dex)  _e=$(CLASSPATH="$DL_JAR" "$DL_APP" /system/bin najip.dl.Main "$1" "$2" "${3:-*/*}" 2>&1) ;;
+      curl) _e=$(curl -fsSL --connect-timeout 15 --max-time 180 ${3:+-H "Accept: $3"} -o "$2" "$1" 2>&1) ;;
+      wget) _e=$(wget -q -T 30 -O "$2" "$1" 2>&1) ;;
+      *)    _e=$("$_t" wget -q -T 30 -O "$2" "$1" 2>&1) ;;
     esac
     [ -s "$2" ] && return 0
+    DL_ERR="$DL_ERR${DL_ERR:+; }${_t##*/}: $(printf '%s' "$_e" | grep -v '^DL_OK' | tail -n 1 | cut -c1-80)"
   done
-  rm -f "$2"; return 1
+  rm -f "$2"; [ -n "$DL_ERR" ] || DL_ERR="no downloader"; return 1
 }
 
 # Install the recommended WebUI addon (Najip/OhMyKeymint-webui-addon): download its latest release from GitHub (that
@@ -1297,21 +1305,21 @@ if [ "$1" = "--install-addon" ]; then
   ADDON_API="https://api.github.com/repos/Najip/OhMyKeymint-webui-addon/releases"
   ADDON_BASE="https://github.com/Najip/OhMyKeymint-webui-addon/releases/download/"
   ADDON_ZIP="${TMPDIR:-/data/local/tmp}/omk_control_install.zip"
-  addon_get() { dl_get "$1" "$2"; }
+  addon_get() { dl_get "$1" "$2" "$3"; }
   [ -n "$(dl_tools)" ] || { echo "ADDON_RESULT=nodownloader"; exit 0; }
   rm -f "$ADDON_ZIP" "$ADDON_ZIP.json"
   # latest full release; if there is none yet (only pre-releases), the newest release of any kind
-  addon_get "$ADDON_API/latest" "$ADDON_ZIP.json"
+  addon_get "$ADDON_API/latest" "$ADDON_ZIP.json" application/vnd.github+json
   REL=$(cat "$ADDON_ZIP.json" 2>/dev/null)
   case "$REL" in *browser_download_url*) ;; *) addon_get "$ADDON_API?per_page=5" "$ADDON_ZIP.json"; REL=$(cat "$ADDON_ZIP.json" 2>/dev/null) ;; esac
   rm -f "$ADDON_ZIP.json"
-  [ -n "$REL" ] || { echo "ADDON_RESULT=noapi"; exit 0; }
+  [ -n "$REL" ] || { [ -n "$DL_ERR" ] && echo "ADDON_DETAIL=$DL_ERR"; echo "ADDON_RESULT=noapi"; exit 0; }
   URL=$(printf '%s' "$REL" | grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*\.zip"' | head -n 1 | sed 's/.*:[[:space:]]*"//; s/"$//')
   [ -n "$URL" ] || { echo "ADDON_RESULT=noasset"; exit 0; }
   case "$URL" in "$ADDON_BASE"*) ;; *) echo "ADDON_RESULT=badurl"; exit 0 ;; esac
   case "$URL" in *[!A-Za-z0-9._/:+%-]*) echo "ADDON_RESULT=badurl"; exit 0 ;; esac
   addon_get "$URL" "$ADDON_ZIP"
-  [ -s "$ADDON_ZIP" ] || { rm -f "$ADDON_ZIP"; echo "ADDON_RESULT=nodownload"; exit 0; }
+  [ -s "$ADDON_ZIP" ] || { rm -f "$ADDON_ZIP"; [ -n "$DL_ERR" ] && echo "ADDON_DETAIL=$DL_ERR"; echo "ADDON_RESULT=nodownload"; exit 0; }
   if ! unzip -p "$ADDON_ZIP" module.prop 2>/dev/null | tr -d '\r' | grep -q '^id=omk_control$'; then
     rm -f "$ADDON_ZIP"; echo "ADDON_RESULT=badzip"; exit 0
   fi
@@ -1342,7 +1350,7 @@ if [ "$1" = "--self-update" ]; then
       case "$3" in *[!A-Za-z0-9._/:+%-]*) echo "UPD_RESULT=badurl"; exit 0 ;; esac
       rm -f "$SU_ZIP"
       [ -n "$(dl_tools)" ] || { echo "UPD_RESULT=nodownloader"; exit 0; }
-      dl_get "$3" "$SU_ZIP" || { rm -f "$SU_ZIP"; echo "UPD_RESULT=nodownload"; exit 0; }
+      dl_get "$3" "$SU_ZIP" || { rm -f "$SU_ZIP"; echo "UPD_DETAIL=$DL_ERR"; echo "UPD_RESULT=nodownload"; exit 0; }
       su_ours "$SU_ZIP" || { rm -f "$SU_ZIP"; echo "UPD_RESULT=badzip"; exit 0; }
       echo "UPD_RESULT=ok"
       ;;

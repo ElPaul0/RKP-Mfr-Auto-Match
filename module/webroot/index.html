@@ -2398,6 +2398,11 @@
       updShow("updNote", t("upd.closing", { n: closeLeft }));
     }, 1000);
   }
+  // "nodownload" plus what each downloader answered (PREFIX_DETAIL=... from the script), kept short for a toast.
+  function withDetail(res, out, prefix) {
+    var m = new RegExp("^" + prefix + "_DETAIL=(.*)$", "m").exec(String(out || ""));
+    return m ? res + ": " + m[1].slice(0, 160) : res;
+  }
   function updResult(out) {
     var m = /UPD_RESULT=(\S+)/.exec(String(out || ""));
     return m ? m[1] : "";
@@ -2413,7 +2418,7 @@
     var url = String(sl.zip).replace(/'/g, "");
     ksuExec(runScriptCmd("--self-update fetch '" + url + "'")).then(function (res) {
       var r = updResult(res.stdout);
-      if (r !== "ok") { updBusy = false; renderUpdate(); updShow("updNote", ""); showToast(t("upd.failed", { why: r || res.stderr || "?" })); return null; }
+      if (r !== "ok") { updBusy = false; renderUpdate(); updShow("updNote", ""); showToast(t("upd.failed", { why: withDetail(r || res.stderr || "?", res.stdout, "UPD") }), 9000); return null; }
       showToast(t("upd.installing"));
       return ksuExec(runScriptCmd("--self-update install") + "; echo; tail -n 14 /data/adb/rkp_mfr_auto.update.log 2>/dev/null").then(function (r2) {
         var rr = updResult(r2.stdout);
@@ -2681,7 +2686,7 @@
       var m = /ADDON_RESULT=(\S+)/.exec(String(res.stdout || ""));
       var r = m ? m[1] : "failed";
       if (r === "ok") showToast(t("rec.done"));
-      else showToast(t("rec.failed", { why: r }));
+      else showToast(t("rec.failed", { why: withDetail(r, res.stdout, "ADDON") }), 9000);
       addonBusy = false;
       btn.disabled = false;
       loadRecommended();
