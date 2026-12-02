@@ -1268,6 +1268,28 @@ if [ "$1" = "--mark-reboot" ]; then
   exit 0
 fi
 
+# Downloader. Stock Android has no curl and no wget on its PATH, so after curl this tries the busybox that comes with the
+# root manager (KernelSU, APatch, Magisk); its wget handles https and follows GitHub's redirects.
+dl_tools() {
+  command -v curl >/dev/null 2>&1 && echo curl
+  for _b in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox $(command -v busybox 2>/dev/null); do
+    [ -x "$_b" ] && echo "$_b"
+  done
+  command -v wget >/dev/null 2>&1 && echo wget
+}
+dl_get() {  # url out: 0 when the file arrived and is not empty
+  for _t in $(dl_tools); do
+    rm -f "$2"
+    case "$_t" in
+      curl) curl -fsSL --connect-timeout 15 --max-time 180 -o "$2" "$1" 2>/dev/null ;;
+      wget) wget -q -T 30 -O "$2" "$1" 2>/dev/null ;;
+      *)    "$_t" wget -q -T 30 -O "$2" "$1" 2>/dev/null ;;
+    esac
+    [ -s "$2" ] && return 0
+  done
+  rm -f "$2"; return 1
+}
+
 # Install the recommended WebUI addon (Najip/OhMyKeymint-webui-addon): download its latest release from GitHub (that
 # repository only), check that the zip is that module, then run the manager's own installer. Nothing is changed if any
 # step fails. Prints ADDON_RESULT=ok|<reason>.
@@ -1275,12 +1297,8 @@ if [ "$1" = "--install-addon" ]; then
   ADDON_API="https://api.github.com/repos/Najip/OhMyKeymint-webui-addon/releases"
   ADDON_BASE="https://github.com/Najip/OhMyKeymint-webui-addon/releases/download/"
   ADDON_ZIP="${TMPDIR:-/data/local/tmp}/omk_control_install.zip"
-  addon_get() {  # url out
-    if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 15 --max-time 180 -o "$2" "$1" 2>/dev/null
-    elif command -v wget >/dev/null 2>&1; then wget -q -O "$2" "$1" 2>/dev/null
-    else return 2; fi
-  }
-  command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 || { echo "ADDON_RESULT=nodownloader"; exit 0; }
+  addon_get() { dl_get "$1" "$2"; }
+  [ -n "$(dl_tools)" ] || { echo "ADDON_RESULT=nodownloader"; exit 0; }
   rm -f "$ADDON_ZIP" "$ADDON_ZIP.json"
   # latest full release; if there is none yet (only pre-releases), the newest release of any kind
   addon_get "$ADDON_API/latest" "$ADDON_ZIP.json"
@@ -1323,10 +1341,8 @@ if [ "$1" = "--self-update" ]; then
       case "$3" in "$SU_BASE"*.zip) ;; *) echo "UPD_RESULT=badurl"; exit 0 ;; esac
       case "$3" in *[!A-Za-z0-9._/:+%-]*) echo "UPD_RESULT=badurl"; exit 0 ;; esac
       rm -f "$SU_ZIP"
-      if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 15 --max-time 180 -o "$SU_ZIP" "$3" 2>/dev/null
-      elif command -v wget >/dev/null 2>&1; then wget -q -O "$SU_ZIP" "$3" 2>/dev/null
-      else echo "UPD_RESULT=nodownloader"; exit 0; fi
-      [ -s "$SU_ZIP" ] || { rm -f "$SU_ZIP"; echo "UPD_RESULT=nodownload"; exit 0; }
+      [ -n "$(dl_tools)" ] || { echo "UPD_RESULT=nodownloader"; exit 0; }
+      dl_get "$3" "$SU_ZIP" || { rm -f "$SU_ZIP"; echo "UPD_RESULT=nodownload"; exit 0; }
       su_ours "$SU_ZIP" || { rm -f "$SU_ZIP"; echo "UPD_RESULT=badzip"; exit 0; }
       echo "UPD_RESULT=ok"
       ;;
@@ -1341,7 +1357,14 @@ if [ "$1" = "--self-update" ]; then
       [ -n "$MGR" ] || { rm -f "$SU_ZIP"; echo "UPD_RESULT=nomanager"; exit 0; }
       if $MGR "$SU_ZIP" > "$SU_LOG" 2>&1; then
         # customize.sh clears the reboot flag on a hot install and sets it when the Zygisk code changed.
-        if [ -f "${RKP_TEST_ADB:-/data/adb}/rkp_mfr_auto.reboot" ]; then echo "UPD_APPLY=reboot"; else echo "UPD_APPLY=hot"; fi
+        SU_ADB="${RKP_TEST_ADB:-/data/adb}"
+        if [ -f "$SU_ADB/rkp_mfr_auto.reboot" ]; then echo "UPD_APPLY=reboot"; else
+          # Hot install: customize.sh clears the manager's update marker and the staged copy in the background.
+          # Wait for that, so closing the manager right afterwards cannot cut it off.
+          n=0
+          while { [ -f "$SU_ADB/modules/rkp_mfr_auto/update" ] || [ -d "$SU_ADB/modules_update/rkp_mfr_auto" ]; } && [ "$n" -lt 15 ]; do sleep 1; n=$((n + 1)); done
+          echo "UPD_APPLY=hot"
+        fi
         echo "UPD_RESULT=ok"
       else echo "UPD_RESULT=failed"; fi
       rm -f "$SU_ZIP"
