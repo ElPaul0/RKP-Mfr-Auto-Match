@@ -4,8 +4,6 @@
 
 用于 KSU / APatch / Magisk 的简单模块：根据当前生效的 RKP 密钥库自动匹配厂商属性。
 
-最初的想法与第一版 RKP 修复脚本来自 [dlagia](https://github.com/dlagia)，他的原始脚本归档在 [`archive/fix-rkp.sh`](archive/fix-rkp.sh)。非常感谢他。
-
 本模块不再硬编码 `nubia`（或公开 RKP 密钥库所属的其他 OEM），而是在开机时直接从你的密钥库模块**实际使用**的 `keybox.xml` 中读取 `map[3]`，通过 `resetprop` 应用，并由 Zygisk 处理 Pixel 相机和白名单应用的恢复。之后更换其他公开 RKP 密钥库时仍然有效。
 
 ## 支持的密钥库模块

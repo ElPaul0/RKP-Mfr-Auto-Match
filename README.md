@@ -4,8 +4,6 @@
 
 Simple KSU / APatch / Magisk module to auto-match manufacturer props with your active RKP keybox.
 
-The original idea and the first RKP fix script come from [dlagia](https://github.com/dlagia). His untouched script is archived in [`archive/fix-rkp.sh`](archive/fix-rkp.sh). Big thanks to him.
-
 Instead of hardcoding `nubia` (or whatever OEM the public RKP kb is from), this reads `map[3]` straight from the keybox that your keystore module actually uses at boot, and applies it via `resetprop`, with Zygisk handling Pixel Camera / whitelisted app restore. It keeps working when you switch to a different public RKP keybox later.
 
 ## Supported keystore modules
