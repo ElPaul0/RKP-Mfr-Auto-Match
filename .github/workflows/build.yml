@@ -155,29 +155,32 @@ jobs:
           ZIP="${{ steps.meta.outputs.zip_name }}"
           TAG="${{ steps.meta.outputs.tag }}"
           {
-            echo "Rolling CI build of the main branch. It may be broken; use it only to test."
+            echo "CI build of the main branch. It may be broken; use it only to test."
             echo "Installed from the WebUI (Settings > Updates > Canary), or flash the zip below."
+            echo "Only the newest canary release is kept; older ones are deleted by the next build."
             echo ""
             echo "version: ${TAG}"
             echo "versionCode: ${{ steps.meta.outputs.version_code }}"
             echo "commit: ${GITHUB_SHA}"
           } > /tmp/canary_notes.md
 
-          # Delete and recreate the release on every build, so its date is the time of this deploy.
-          # Editing it in place would keep the date of the first canary ever published.
-          gh release delete canary --yes || echo "::warning::could not delete the old canary release"
-          # Move the tag to this commit too. If the repository has a rule that protects tags (it then refuses
-          # updates and deletes), keep the old tag: the release still gets a new date, the zip name and the notes
-          # carry the real commit, and the WebUI never reads the tag itself.
-          git push origin :refs/tags/canary >/dev/null 2>&1 || true
-          git tag -f canary "${GITHUB_SHA}"
-          git push -f origin refs/tags/canary || echo "::warning::tag canary is protected, left where it was (add an exception for canary in the tag rules to move it)"
-
-          gh release create canary "$ZIP" \
+          # One release per build (tag vX.Y.Z-canary-<commit>), so its date is the time of this deploy and no tag has to
+          # be moved or reused: with "immutable releases" turned on, a tag name can never be used a second time.
+          gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
+          gh release create "$TAG" "$ZIP" \
             --prerelease --latest=false \
             --target "${GITHUB_SHA}" \
-            --title "RKP Manufacturer Auto-Match canary (rolling CI build)" \
+            --title "RKP Manufacturer Auto-Match canary ${TAG}" \
             --notes-file /tmp/canary_notes.md
+
+          # Only after the new one exists: delete the older canary releases (and their tags when the repository allows it).
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' \
+            | grep -E -- '-canary-|^canary$' | grep -vxF "$TAG" \
+            | while read -r OLD; do
+                gh release delete "$OLD" --yes --cleanup-tag >/dev/null 2>&1 \
+                  || gh release delete "$OLD" --yes >/dev/null 2>&1 \
+                  || echo "::warning::could not delete the old canary release $OLD"
+              done
 
       - name: Publish Pre-Release
         if: steps.meta.outputs.mode == 'pre'

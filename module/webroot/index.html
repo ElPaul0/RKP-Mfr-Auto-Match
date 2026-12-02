@@ -2182,9 +2182,9 @@
     });
   }
 
-  // ---- Updates (Settings). Three channels, all looked up in one press (two GitHub requests, no login):
+  // ---- Updates (Settings). Three channels, all looked up in one press (one GitHub request, no login):
   //   release  newest full release        pre  newest release or pre-release (never the rolling canary)
-  //   canary   the rolling CI build that the workflow keeps under the release tag "canary"
+  //   canary   the newest CI build: a pre-release tagged vX.Y.Z-canary-<sha> (CI deletes the older ones)
   // The zip is downloaded and installed by post-fs-data.sh --self-update (this repository's releases only).
   var UPD_KEY = "rkp_mfr_auto_upd_channel";
   var UPD_CHANNELS = ["release", "pre", "canary"];
@@ -2242,7 +2242,8 @@
     }
     return "";
   }
-  // canary: rkp-mfr-auto-canary-<vX.Y.Z>-<sha>.zip, "versionCode: N" in the notes. module.prop then says vX.Y.Z-canary-<sha>.
+  // canary: a pre-release tagged vX.Y.Z-canary-<sha> (CI keeps only the newest one) with one zip
+  // rkp-mfr-auto-canary-<vX.Y.Z>-<sha>.zip and "versionCode: N" in its notes. module.prop then says vX.Y.Z-canary-<sha>.
   function canaryOf(rel) {
     if (!rel || rel.draft) return null;
     var a = rel.assets || [];
@@ -2251,10 +2252,19 @@
       if (mm) {
         var c = /^versionCode:\s*(\d+)\s*$/m.exec(String(rel.body || ""));
         var u = String(a[i].browser_download_url || "");
-        return { tag: mm[1] + "-canary-" + mm[2], code: c ? +c[1] : 0, zip: u.indexOf(UPD_DL) === 0 ? u : "", url: rel.html_url || (REPO_URL + "/releases/tag/canary") };
+        return { tag: mm[1] + "-canary-" + mm[2], code: c ? +c[1] : 0, zip: u.indexOf(UPD_DL) === 0 ? u : "", url: rel.html_url || (REPO_URL + "/releases") };
       }
     }
     return null;
+  }
+  // The newest canary in the list: the highest versionCode (a time stamp), else the first one.
+  function pickCanary(list) {
+    var best = null;
+    for (var i = 0; i < (list || []).length; i++) {
+      var ci = canaryOf(list[i]);
+      if (ci && (!best || ci.code > best.code)) best = ci;
+    }
+    return best;
   }
   function updChannel() {
     var c = "release";
@@ -2316,8 +2326,6 @@
     var list = null;
     ghGet(UPD_API + "?per_page=30").then(function (l) {
       list = l;
-      return ghGet(UPD_API + "/tags/canary").catch(function () { return null; });
-    }).then(function (cj) {
       function mk(rel) {
         if (!rel) return { none: true };
         var a = vParse(updInstalled.version), b = vParse(rel.tag_name);
@@ -2325,7 +2333,7 @@
         return { tag: String(rel.tag_name), url: rel.html_url || (REPO_URL + "/releases"), zip: zipUrlOf(rel), newer: cmp !== null && cmp < 0, comparable: cmp !== null };
       }
       var canary = { none: true };
-      var ci = canaryOf(cj);
+      var ci = pickCanary(list);
       if (ci) {
         var known = updInstalled.code > 0 && ci.code > 0;
         canary = { tag: ci.tag, url: ci.url, zip: ci.zip, newer: known ? updInstalled.code < ci.code : ci.tag !== updInstalled.version, comparable: known };

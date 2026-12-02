@@ -19,7 +19,7 @@ Flash the zip from Releases in KSU / APatch / Magisk. If an old hardcoded module
 | Pre-release | The newest release or pre-release (`vX.Y.Z-pre.N`), never the canary. |
 | Canary | The rolling CI build of the `main` branch, may be broken. Use it only to test. |
 
-The canary is a pre-release called `canary` that CI deletes and recreates on every push to `main`, so its date is the time of the last build. It holds one zip, `rkp-mfr-auto-canary-<version>-<commit>.zip`, and its notes carry the `versionCode`, which is how the WebUI knows a canary is newer than the one you have. You can also flash that zip by hand.
+Every push to `main` publishes a pre-release tagged `vX.Y.Z-canary-<commit>` (so its date is the time of that build) and then deletes the older canary releases, so there is always one canary. It holds one zip, `rkp-mfr-auto-canary-<version>-<commit>.zip`, and its notes carry the `versionCode`, which is how the WebUI knows a canary is newer than the one you have. A new tag each time also works when the repository has immutable releases turned on, where a tag name can never be reused. You can also flash that zip by hand.
 
 The download only accepts files from this repository's releases and is checked to be this module (`id=rkp_mfr_auto`) before anything is installed; if a step fails nothing is changed. The installer output is kept in `/data/adb/rkp_mfr_auto.update.log`. The normal rules above apply, and a message tells you how the update ended: **hot** (WebUI / script-only update, live right away: reload the WebUI, and if the manager still shows the old version or WebUI, close and reopen the manager and pull down on the Modules page) or **reboot needed** (the Zygisk code changed: the Reboot banner at the top of the WebUI appears).
 
