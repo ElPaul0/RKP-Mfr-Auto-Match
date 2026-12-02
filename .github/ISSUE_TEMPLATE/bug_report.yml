@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Fill the required fields or I can't help much. Turn on Debug log in Settings first, reproduce the problem, then tap **Report Issue** in Settings (or export the log) to pre-fill this form.
-        Only tested with OhMyKeymint (TEE engine and PIF engine). Reports from other keystore setups are welcome.
+        Tested with OhMyKeymint, the ITxiao6666 fork of it and TEESimulator; other engines may work too. If an engine does not work for you, please report it here.
   - type: input
     id: version
     attributes:
