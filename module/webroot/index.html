@@ -290,6 +290,18 @@
       margin: 0 0 12px;
     }
 
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 12px;
+    }
+
+    .card-header .card-title {
+      margin: 0;
+    }
+
     .kv-row {
       display: flex;
       justify-content: space-between;
@@ -842,6 +854,15 @@
         </div>
       </div>
 
+      <div class="card" id="healthCard">
+        <div class="card-header">
+          <div class="card-title" data-i18n="card.health">Props Health Check</div>
+          <span id="healthBadge" class="pill info">-</span>
+        </div>
+        <div id="healthSummary" class="setting-desc" style="margin-bottom:10px;"></div>
+        <div id="healthList" class="app-list"></div>
+      </div>
+
       <div class="card">
         <div class="card-title" data-i18n="card.log">Last Boot / Apply Log</div>
         <div class="log-box" id="bootLog">-</div>
@@ -1088,6 +1109,20 @@
       "conflict.sets": "Sets",
       "conflict.mentions": "Mentions",
       "card.props": "Current Props",
+      "card.health": "Props Health Check",
+      "health.checking": "Checking partition manufacturer props and fingerprint...",
+      "health.consistent": "Consistent",
+      "health.mismatch": "Mismatch ({n})",
+      "health.unavailable": "Unavailable",
+      "health.unavailableDesc": "Could not read manufacturer props.",
+      "health.match": "Match",
+      "health.differs": "Differs",
+      "health.caseDiff": "Case differs",
+      "health.brandMatch": "Brand match",
+      "health.summaryOk": "Checked partition manufacturer props and fingerprint agree with ro.product.manufacturer ({mfr}). Read-only check; changes nothing.",
+      "health.summaryOkBrand": "Checked partition manufacturer props agree with ro.product.manufacturer ({mfr}); fingerprint prefix matches device brand ({brand}). Read-only check; changes nothing.",
+      "health.summaryMismatch": "{n} checked prop(s) differ from ro.product.manufacturer ({mfr}). Detectors comparing partitions or the fingerprint can spot this. Read-only check; changes nothing.",
+      "health.summaryMismatchRkp": "{n} checked prop(s) differ from ro.product.manufacturer ({mfr}). Expected while global RKP spoofing is active (stock: {real}) — shows what a detector comparing partitions or the fingerprint can see. Read-only; no action needed if detectors pass.",
       "card.log": "Last Boot / Apply Log",
       "kv.keyboxType": "Keybox type",
       "kv.rkpMfr": "RKP map[3]",
@@ -1252,6 +1287,20 @@
       "conflict.sets": "设置",
       "conflict.mentions": "提及",
       "card.props": "当前属性",
+      "card.health": "属性健康检查",
+      "health.checking": "正在检查各分区厂商属性与指纹…",
+      "health.consistent": "一致",
+      "health.mismatch": "不一致 ({n})",
+      "health.unavailable": "不可用",
+      "health.unavailableDesc": "无法读取厂商属性。",
+      "health.match": "一致",
+      "health.differs": "不一致",
+      "health.caseDiff": "大小写不同",
+      "health.brandMatch": "匹配品牌",
+      "health.summaryOk": "已检查的各分区厂商属性与指纹均与 ro.product.manufacturer（{mfr}）一致。仅只读检查，不做任何修改。",
+      "health.summaryOkBrand": "已检查的各分区厂商属性均与 ro.product.manufacturer（{mfr}）一致；指纹前缀与设备品牌（{brand}）匹配。仅只读检查，不做任何修改。",
+      "health.summaryMismatch": "有 {n} 项与 ro.product.manufacturer（{mfr}）不一致。对比分区属性或指纹的检测器可能会发现此差异。仅只读检查，不做任何修改。",
+      "health.summaryMismatchRkp": "有 {n} 项与 ro.product.manufacturer（{mfr}）不同。全局 RKP 伪装生效时这是正常现象（原始值：{real}），仅用于展示对比分区或指纹的检测器会看到什么。仅只读检查；检测器正常通过时无需处理。",
       "card.log": "上次启动 / 应用日志",
       "kv.keyboxType": "密钥库类型",
       "kv.rkpMfr": "RKP map[3]",
@@ -1628,6 +1677,126 @@
     box.style.display = "flex";
   }
 
+  function normProp(v) {
+    return String(v || "").trim().toLowerCase();
+  }
+
+  function renderPropsHealth(data) {
+    var badge = document.getElementById("healthBadge");
+    var summary = document.getElementById("healthSummary");
+    var list = document.getElementById("healthList");
+    if (!badge || !summary || !list) return;
+
+    var curMfr = (data && data.CUR_MFR) ? String(data.CUR_MFR).trim() : "";
+    if (!curMfr) {
+      badge.className = "pill info";
+      badge.textContent = t("health.unavailable");
+      summary.textContent = t("health.unavailableDesc");
+      list.innerHTML = "";
+      return;
+    }
+
+    var curBrand = (data && data.CUR_BRAND) ? String(data.CUR_BRAND).trim() : "";
+    var curFp = (data && data.CUR_FINGERPRINT) ? String(data.CUR_FINGERPRINT).trim() : "";
+    var realMfr = (data && data.REAL_MFR) ? String(data.REAL_MFR).trim() : "";
+    var parts = [
+      { prop: "ro.product.system.manufacturer", val: (data && data.CUR_SYSTEM_MFR) ? String(data.CUR_SYSTEM_MFR).trim() : "" },
+      { prop: "ro.product.vendor.manufacturer", val: (data && data.CUR_VENDOR_MFR) ? String(data.CUR_VENDOR_MFR).trim() : "" },
+      { prop: "ro.product.odm.manufacturer", val: (data && data.CUR_ODM_MFR) ? String(data.CUR_ODM_MFR).trim() : "" },
+      { prop: "ro.product.product.manufacturer", val: (data && data.CUR_PRODUCT_MFR) ? String(data.CUR_PRODUCT_MFR).trim() : "" }
+    ];
+
+    var checkedParts = 0;
+    var partMismatchCount = 0;
+    var mismatchCount = 0;
+    var html = "";
+
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      var pillClass = "info";
+      var pillText = t("common.empty");
+      var valText = t("common.empty");
+      if (p.val) {
+        checkedParts++;
+        valText = p.val;
+        if (p.val === curMfr) {
+          pillClass = "ok";
+          pillText = t("health.match");
+        } else if (normProp(p.val) === normProp(curMfr)) {
+          partMismatchCount++;
+          mismatchCount++;
+          pillClass = "warn";
+          pillText = t("health.caseDiff");
+        } else {
+          partMismatchCount++;
+          mismatchCount++;
+          pillClass = "warn";
+          pillText = t("health.differs");
+        }
+      }
+      html += '<div class="app-item"><div style="min-width:0;flex:1;"><div class="app-name">' +
+        escapeHtml(valText) + '</div><div class="app-pkg">' + escapeHtml(p.prop) +
+        '</div></div><span class="pill ' + pillClass + '">' + escapeHtml(pillText) + "</span></div>";
+    }
+
+    var fpSlash = curFp.indexOf("/");
+    var fpBrand = fpSlash > 0 ? curFp.slice(0, fpSlash).trim() : "";
+    var fpState = "empty";
+    var fpPillClass = "info";
+    var fpPillText = t("common.empty");
+    if (curFp && fpBrand) {
+      if (normProp(fpBrand) === normProp(curMfr)) {
+        fpState = "ok";
+        fpPillClass = "ok";
+        fpPillText = t("health.match");
+      } else if (curBrand && normProp(fpBrand) === normProp(curBrand) && checkedParts > 0 && partMismatchCount === 0 && (!realMfr || normProp(curMfr) === normProp(realMfr))) {
+        fpState = "brand";
+        fpPillClass = "info";
+        fpPillText = t("health.brandMatch");
+      } else {
+        fpState = "mismatch";
+        mismatchCount++;
+        fpPillClass = "warn";
+        fpPillText = t("health.differs");
+      }
+    } else if (curFp) {
+      fpState = "unparsed";
+      fpPillClass = "info";
+      fpPillText = t("health.unavailable");
+    }
+
+    var fpTitle = fpBrand || (curFp ? curFp : t("common.empty"));
+    var fpSub = (curFp && fpBrand)
+      ? '<div class="app-pkg" style="margin-top:2px;">' + escapeHtml(curFp) + "</div>"
+      : "";
+    html += '<div class="app-item"><div style="min-width:0;flex:1;"><div class="app-name">' +
+      escapeHtml(fpTitle) + '</div><div class="app-pkg">ro.build.fingerprint</div>' +
+      fpSub + '</div><span class="pill ' + fpPillClass + '">' + escapeHtml(fpPillText) + "</span></div>";
+
+    list.innerHTML = html;
+
+    var isGlobalRkpSpoof = !!(data && data.IS_RKP === "1" && data.RKP_MFR &&
+      normProp(curMfr) === normProp(data.RKP_MFR) && realMfr && normProp(realMfr) !== normProp(curMfr));
+
+    if (checkedParts === 0 && (fpState === "empty" || fpState === "unparsed")) {
+      badge.className = "pill info";
+      badge.textContent = t("health.unavailable");
+      summary.textContent = t("health.unavailableDesc");
+    } else if (mismatchCount === 0) {
+      badge.className = "pill ok";
+      badge.textContent = t("health.consistent");
+      summary.textContent = fpState === "brand"
+        ? t("health.summaryOkBrand", { mfr: curMfr, brand: fpBrand })
+        : t("health.summaryOk", { mfr: curMfr });
+    } else {
+      badge.className = "pill warn";
+      badge.textContent = t("health.mismatch", { n: mismatchCount });
+      summary.textContent = isGlobalRkpSpoof
+        ? t("health.summaryMismatchRkp", { n: mismatchCount, mfr: curMfr, real: realMfr })
+        : t("health.summaryMismatch", { n: mismatchCount, mfr: curMfr });
+    }
+  }
+
   var bootDebugLog = false;
   var installerPendingReboot = false;
 
@@ -1648,6 +1817,7 @@
     return ksuExec(runScriptCmd("--status")).then(function (res) {
       if (res.errno !== 0 && !res.stdout) {
         setBanner("warn", t("banner.couldNotRead.title"), res.stderr || t("banner.couldNotRead.desc"));
+        renderPropsHealth({});
         return;
       }
 
@@ -1694,6 +1864,7 @@
       renderApps(detectedApps, pixelCam, pixelCamReason);
       loadRecommended();
       renderConflicts(data.CONFLICTS || "", data.PROP_MISMATCH || "", rkpMfr);
+      renderPropsHealth(data);
 
       var kbTypeEl = document.getElementById("kbType");
       if (!zygiskBackend) {
@@ -2271,6 +2442,9 @@
     var theme = "system";
     try { theme = localStorage.getItem(THEME_KEY) || "system"; } catch (e2) {}
     applyTheme(theme, false);
+
+    var healthSummaryEl = document.getElementById("healthSummary");
+    if (healthSummaryEl) healthSummaryEl.textContent = t("health.checking");
 
     loadStatus();
     loadStrongbox();

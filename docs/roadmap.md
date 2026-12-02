@@ -14,7 +14,7 @@ The module now finds the keystore module that is actually enabled (Oh My Keymint
 
 Only set `ro.product.manufacturer_for_attestation` and leave `ro.product.manufacturer` alone. If the detector passes like this, nothing else needs to be spoofed and Pixel Camera / banking apps don't need any workaround. Will be a toggle in Settings, off by default, needs reboot.
 
-## 2. Props health check in WebUI (easy)
+## 2. Props health check in WebUI (done)
 
 Read-only check on the Home tab. Shows if manufacturer props across system / vendor / odm / product agree with each other and with the fingerprint, so you can see what a detector would see. Changes nothing.
 
