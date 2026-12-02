@@ -225,6 +225,14 @@
     .upd-win .prog { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
     .upd-win .prog-cli { flex: 1 1 auto; max-height: none; height: 40vh; min-height: 120px; }
     .upd-win-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    /* gliding bar drawn by the GPU (transform), smooth-scrolling live output */
+    .prog-fill { width: 100%; transform: scaleX(0); transform-origin: left center; will-change: transform; transition: background-color .3s ease; border-radius: 0; }
+    .prog-cli { scroll-behavior: smooth; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    @media (prefers-reduced-motion: reduce) { .prog-cli { scroll-behavior: auto; } }
+    /* the faded page cannot be tapped even on a WebView without "inert"; no live blur under the faded bottom bar */
+    .upd-dim { pointer-events: none; user-select: none; }
+    .bottom-nav.upd-dim { backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .link-quiet { background: transparent; border: none; color: var(--text-muted); text-decoration: underline; font-size: 12px; padding: 6px 0 0; cursor: pointer; text-align: left; }
 
     .btn-chip:disabled {
       opacity: 0.45;
@@ -1106,6 +1114,7 @@
           <div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="btn-chip primary" id="updRebootBtn" data-i18n="prog.rebootBtn">Reboot now</button></div>
         </div>
         <div id="updHint" class="setting-desc" style="display:none;margin-top:8px;"></div>
+        <button type="button" class="link-quiet" id="updReportConnBtn" style="display:none;" data-i18n="prog.reportConn">Internet works fine? Report it</button>
         <div id="updReport" class="suggest-box caution" style="display:none;margin-top:10px;">
           <div id="updReportText"></div>
           <div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="btn-chip primary" id="updReportBtn" data-i18n="prog.reportBtn">Report bug</button></div>
@@ -1113,6 +1122,7 @@
         <div class="upd-win-actions">
           <button type="button" class="btn-chip primary" id="updCloseNowBtn" style="display:none;" data-i18n="upd.closeNow">Close now</button>
           <button type="button" class="btn-chip" id="updCancelBtn" style="display:none;" data-i18n="upd.closeCancel">Cancel</button>
+          <button type="button" class="btn-chip primary" id="updRetryBtn" style="display:none;"></button>
           <button type="button" class="btn-chip" id="updWinCloseBtn" style="display:none;" data-i18n="btn.closeWin">Close</button>
         </div>
     </div>
@@ -1231,6 +1241,11 @@
       "prog.tryAgain": "The output above shows what went wrong. Try again; if it fails again, you will be asked to report it.",
       "prog.reportAsk": "The update failed {n} times in a row, and it does not look like a connection problem. Please report it: the button opens a pre-filled GitHub issue with the output above.",
       "prog.reportBtn": "Report bug",
+      "prog.retryIn": "No connection, trying again in {n}s ({k} of {m})",
+      "prog.connGiveUp": "Could not reach GitHub after {m} tries. Check your internet, VPN or private DNS, or an ad blocker or firewall that may block github.com, then try again.",
+      "prog.tryAgainIn": "Try again ({n}s)",
+      "prog.tryAgainBtn": "Try again",
+      "prog.reportConn": "Internet works fine? Report it",
       "prog.showOutput": "Show update output",
       "btn.closeWin": "Close",
       "upd.title": "Updates",
@@ -1473,6 +1488,11 @@
       "prog.tryAgain": "上面的输出显示了出错原因。请重试；如果再次失败，会提示你反馈问题。",
       "prog.reportAsk": "更新已连续失败 {n} 次，且看起来不是网络问题。请反馈：按钮会打开预填的 GitHub 问题页面，并附上上面的输出。",
       "prog.reportBtn": "反馈问题",
+      "prog.retryIn": "无法连接，{n} 秒后重试（第 {k}/{m} 次）",
+      "prog.connGiveUp": "尝试 {m} 次后仍无法连接 GitHub。请检查网络、VPN 或私人 DNS，或可能拦截 github.com 的广告拦截器或防火墙，然后重试。",
+      "prog.tryAgainIn": "重试（{n} 秒）",
+      "prog.tryAgainBtn": "重试",
+      "prog.reportConn": "网络正常？反馈给我们",
       "prog.showOutput": "查看更新输出",
       "btn.closeWin": "关闭",
       "upd.title": "更新",
@@ -2528,13 +2548,16 @@
     closeLeft = CLOSE_SECS;
     closeButtons(true);
     updWinClosable(false);
-    var tick = function (pct) { progSet(t("prog.closing", { n: closeLeft }), pct, "ok", true); document.getElementById("updProgPct").textContent = closeLeft + "s"; };
-    tick(100);
-    requestAnimationFrame(function () { tick((closeLeft - 1) / CLOSE_SECS * 100); });
+    var label = function () {
+      document.getElementById("updProgLabel").textContent = t("prog.closing", { n: closeLeft });
+      document.getElementById("updProgPct").textContent = closeLeft + "s";
+    };
+    progSet(t("prog.closing", { n: closeLeft }), null, "ok");
+    tw.shown = 100; progCountdown(CLOSE_SECS); label();
     closeTimer = setInterval(function () {
       closeLeft -= 1;
-      if (closeLeft <= 0) { progSet(t("prog.closingNow"), 0, "ok", true); closeManager(); return; }
-      tick((closeLeft - 1) / CLOSE_SECS * 100);
+      if (closeLeft <= 0) { document.getElementById("updProgLabel").textContent = t("prog.closingNow"); document.getElementById("updProgPct").textContent = ""; closeManager(); return; }
+      label();
     }, 1000);
   }
 
@@ -2554,21 +2577,64 @@
     }
   }
   function updWinClosable(on) { document.getElementById("updWinCloseBtn").style.display = on ? "" : "none"; }
-  function progSet(text, percent, kind, slow) {
-    var fill = document.getElementById("updProgFill");
+  // Bar animation. A small module can download in a blink, so the shown value never jumps: it glides towards the real one
+  // at a capped speed (fast when far, gentle when close). It is drawn with transform: scaleX, which the GPU composites,
+  // and the close countdown drains it continuously. progWait() resolves once the bar has caught up.
+  // Lighter on modest phones: 30 frames per second when the phone has few cores or little memory, and no smooth
+  // scrolling when the system asks for less motion ("Remove animations").
+  var LITE = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2;
+  var LESS_MOTION = false;
+  try { LESS_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var tw = { shown: 0, target: 0, raf: 0, last: 0, count: null, pct: true, waiters: [] };
+  function twPaint() {
+    document.getElementById("updProgFill").style.transform = "scaleX(" + (tw.shown / 100).toFixed(4) + ")";
+    if (!tw.count && tw.pct) document.getElementById("updProgPct").textContent = Math.round(tw.shown) + "%";
+  }
+  function twFrame(now) {
+    if (LITE && tw.last && now - tw.last < 30) { tw.raf = requestAnimationFrame(twFrame); return; }
+    var dt = tw.last ? Math.min(0.1, (now - tw.last) / 1000) : 0;
+    tw.last = now;
+    if (tw.count) tw.shown = 100 * Math.max(0, tw.count.end - now) / tw.count.dur;
+    else {
+      var d = tw.target - tw.shown;
+      var speed = Math.min(70, Math.max(10, Math.abs(d) * 3));   // % per second
+      tw.shown += (d > 0 ? 1 : -1) * Math.min(Math.abs(d), speed * dt);
+    }
+    twPaint();
+    var settled = tw.count ? now >= tw.count.end : Math.abs(tw.target - tw.shown) < 0.05;
+    if (settled) {
+      if (!tw.count) { tw.shown = tw.target; var w = tw.waiters.splice(0); for (var i = 0; i < w.length; i++) w[i](); }
+      tw.raf = 0; tw.last = 0;
+      return;
+    }
+    tw.raf = requestAnimationFrame(twFrame);
+  }
+  function twKick() { if (!tw.raf) { tw.last = 0; tw.raf = requestAnimationFrame(twFrame); } }
+  function progWait() {
+    if (!tw.count && Math.abs(tw.target - tw.shown) < 0.05) return Promise.resolve();
+    return new Promise(function (res) { tw.waiters.push(res); twKick(); });
+  }
+  // text, percent (null: no number), kind (run | ok | bad), instant (jump, e.g. back to 0 for a new try)
+  function progSet(text, percent, kind, instant) {
     document.getElementById("updProgLabel").textContent = text;
-    document.getElementById("updProgPct").textContent = percent == null ? "" : Math.round(percent) + "%";
     document.getElementById("updProg").className = "prog" + (kind ? " " + kind : "");
-    fill.style.transition = slow ? "width 1s linear" : "";
-    fill.style.width = Math.max(0, Math.min(100, percent || 0)) + "%";
+    tw.count = null;
+    tw.pct = percent != null;
+    if (!tw.pct) document.getElementById("updProgPct").textContent = "";
+    tw.target = Math.max(0, Math.min(100, percent == null ? tw.shown : percent));
+    if (instant) { tw.shown = tw.target; twPaint(); }
+    twKick();
   }
+  function progCountdown(secs) { tw.count = { end: performance.now() + secs * 1000, dur: secs * 1000 }; twKick(); }
+  // live output: follows new lines with a smooth scroll while you are at the bottom; left alone when you scrolled up
   function progCli(text) {
-    var cli = document.getElementById("updProgCli");
-    var atEnd = cli.scrollTop + cli.clientHeight >= cli.scrollHeight - 8;
-    cli.textContent = text || "";
-    if (atEnd) cli.scrollTop = cli.scrollHeight;
+    var c = document.getElementById("updProgCli"), txt = text || "";
+    if (c.textContent === txt) return;
+    var atEnd = c.scrollTop + c.clientHeight >= c.scrollHeight - 24;
+    c.textContent = txt;
+    if (atEnd) { try { c.scrollTo({ top: c.scrollHeight, behavior: LESS_MOTION ? "auto" : "smooth" }); } catch (e) { c.scrollTop = c.scrollHeight; } }
   }
-  function progPct() { return parseFloat(document.getElementById("updProgFill").style.width) || 0; }
+  function progPct() { return tw.shown; }
   // Connection trouble (no internet, timeouts, GitHub server errors) is not a bug: it only asks to try again. Anything else
   // that fails twice in a row asks the user to report it.
   function isConnFail(res, detail) {
@@ -2677,20 +2743,50 @@
     var m = /UPD_RESULT=(\S+)/.exec(String(out || ""));
     return m ? m[1] : "";
   }
-  function installUpdate() {
-    var sl = updLatest && updLatest[updChannel()];
+  // Connection trouble is retried by itself (3 tries in all, with a short wait shown in the bar). If all 3 fail, the window
+  // says so and "Try again" unlocks after 30 seconds, to give time to fix what blocks it (internet, VPN, DNS, ad blocker).
+  var NET_TRIES = 3, NET_WAIT = [5, 10], RETRY_LOCK = 30;
+  var retryTimer = null, retryAt = 0, lastSl = null;
+  function stopRetryTimer() { if (retryTimer) { clearInterval(retryTimer); retryTimer = null; } }
+  function sleepMs(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+  function showConnGiveUp() {
+    updShow("updHint", t("prog.connGiveUp", { m: NET_TRIES }));
+    document.getElementById("updReportConnBtn").style.display = "";
+    var b = document.getElementById("updRetryBtn");
+    b.style.display = "";
+    var paint = function () {
+      var left = Math.ceil((retryAt - Date.now()) / 1000);
+      b.textContent = left > 0 ? t("prog.tryAgainIn", { n: left }) : t("prog.tryAgainBtn");
+      b.classList.toggle("locked", left > 0);
+      if (left <= 0) stopRetryTimer();
+    };
+    stopRetryTimer(); paint(); retryTimer = setInterval(paint, 1000);
+  }
+  function hideConnGiveUp() {
+    stopRetryTimer();
+    document.getElementById("updRetryBtn").style.display = "none";
+    document.getElementById("updReportConnBtn").style.display = "none";
+  }
+
+  function installUpdate(slArg) {
+    var sl = slArg || (updLatest && updLatest[updChannel()]);
     if (!sl || !sl.newer) return;
     if (!sl.zip) { openExternalUrl(sl.url); return; }
     if (updBusy) return;
-    stopClose(); hideUpdNotes();
+    lastSl = sl;
+    stopClose(); hideUpdNotes(); hideConnGiveUp();
     updBusy = true; renderUpdate();
     updShow("updNote", "");
-    progCli(""); progShow(true); progSet(t("prog.downloading", { tag: sl.tag }), 0, "run");
+    var cliPrefix = "";
+    progCli(""); progShow(true); progSet(t("prog.downloading", { tag: sl.tag }), 0, "run", true);
     updWinClosable(false); document.getElementById("updShowBtn").style.display = "none"; updWinOpen(true);
-    var phase = "download", t0 = Date.now(), done = false;
-    // While the download / install runs (one root shell), a second one reads the progress every 400 ms.
+    var phase = "download", t0 = Date.now(), done = false, poller = Promise.resolve();
+    // While the download / install runs (one root shell), a second one reads the progress. The interval follows the
+    // phone: 2.5 x the time the last read took, between 0.4 and 1.5 s, so a slow phone is not kept busy by it.
+    var pollGap = 400;
     function poll() {
       if (done) return Promise.resolve();
+      var pt0 = Date.now();
       var cmd = 'for f in "' + ZIP_FILE + '.part" "' + ZIP_FILE + '"; do [ -f "$f" ] && { echo "SIZE=$(wc -c < "$f")"; break; }; done; echo "@@"; tail -n 200 "' + PROG_FILE + '" 2>/dev/null';
       return ksuExec(cmd).then(function (r) {
         if (done) return;
@@ -2698,7 +2794,7 @@
         var m = /^SIZE=\s*(\d+)/m.exec(out);
         var size = m ? parseInt(m[1], 10) : 0;
         var i = out.indexOf("@@\n");
-        progCli(i >= 0 ? out.slice(i + 3).replace(/\s+$/, "") : "");
+        progCli(cliPrefix + (i >= 0 ? out.slice(i + 3).replace(/\s+$/, "") : ""));
         if (phase === "download") {
           var p = sl.size > 0 ? Math.min(99, size / sl.size * 100) : 95 * (1 - Math.exp(-(Date.now() - t0) / 4000));
           var mb = sl.size > 0 && size ? " (" + (size / 1048576).toFixed(1) + " / " + (sl.size / 1048576).toFixed(1) + " MB)" : "";
@@ -2708,59 +2804,81 @@
           var lines = (out.match(/\n/g) || []).length;
           progSet(t("prog.installing"), 60 + 97 * (1 - Math.exp(-((Date.now() - t0) / 5000 + lines / 40))) * 0.4, "run");
         }
-        return new Promise(function (res) { setTimeout(res, 400); }).then(poll);
+        pollGap = Math.max(400, Math.min(1500, (Date.now() - pt0) * 2.5));
+        return sleepMs(pollGap).then(poll);
       });
     }
-    function finalCli() {
-      return ksuExec('tail -n 200 "' + PROG_FILE + '" 2>/dev/null').then(function (r) { if (r.stdout) progCli(String(r.stdout).replace(/\s+$/, "")); });
+    function startPoll() { done = false; poller = poll(); }
+    function stopPoll() {
+      done = true;
+      return poller.then(function () { return ksuExec('tail -n 200 "' + PROG_FILE + '" 2>/dev/null'); })
+        .then(function (r) { progCli(cliPrefix + String(r.stdout || "").replace(/\s+$/, "")); });
     }
+    function detailOf(out) { var dm = /^UPD_DETAIL=(.*)$/m.exec(String(out || "")); return dm ? dm[1] : ""; }
     function fail(res, out) {
-      var dm = /^UPD_DETAIL=(.*)$/m.exec(String(out || ""));
-      var detail = dm ? dm[1] : "";
+      var detail = detailOf(out);
       var conn = isConnFail(res, detail);
       updFailed = res + (detail ? ": " + detail : "");
       updFailCount = conn ? getFailCount() : getFailCount() + 1;
       setFailCount(updFailCount);
       progSet(t("prog.failed", { why: res }), progPct(), "bad");
       showToast(t("upd.failed", { why: withDetail(res || "?", out, "UPD") }), 9000);
-      if (conn) updShow("updHint", t("prog.connHint"));
+      if (conn) { retryAt = Date.now() + RETRY_LOCK * 1000; showConnGiveUp(); }
       else if (updFailCount >= 2) {
         document.getElementById("updReportText").textContent = t("prog.reportAsk", { n: updFailCount });
         document.getElementById("updReport").style.display = "block";
       } else updShow("updHint", t("prog.tryAgain"));
     }
-    var poller = poll();
     var url = String(sl.zip).replace(/'/g, "");
     var sha = /^sha256:[0-9a-fA-F]{64}$/.test(sl.sha || "") ? " '" + sl.sha + "'" : "";
-    ksuExec(runScriptCmd("--self-update fetch '" + url + "'" + sha)).then(function (res) {
+    function fetchTry(tryNo) {
+      t0 = Date.now(); startPoll();
+      return ksuExec(runScriptCmd("--self-update fetch '" + url + "'" + sha)).then(function (res) {
+        return stopPoll().then(function () {
+          var r = updResult(res.stdout);
+          if (r === "ok" || !isConnFail(r, detailOf(res.stdout)) || tryNo >= NET_TRIES) return res;
+          // connection trouble: wait a little and try again, counting down in the bar
+          var wait = NET_WAIT[tryNo - 1] || 10;
+          cliPrefix = document.getElementById("updProgCli").textContent + "\n- No connection (try " + tryNo + " of " + NET_TRIES + "), trying again in " + wait + "s\n\n";
+          progCli(cliPrefix);
+          var chain = Promise.resolve();
+          for (var n = wait; n > 0; n--) {
+            (function (left) { chain = chain.then(function () { progSet(t("prog.retryIn", { n: left, k: tryNo + 1, m: NET_TRIES }), progPct(), "run"); return sleepMs(1000); }); })(n);
+          }
+          return chain.then(function () {
+            progSet(t("prog.downloading", { tag: sl.tag }), 0, "run", true);   // a new try starts from zero (no sliding back)
+            return fetchTry(tryNo + 1);
+          });
+        });
+      });
+    }
+    fetchTry(1).then(function (res) {
       var r = updResult(res.stdout);
-      if (r !== "ok") {
-        done = true;
-        return poller.then(finalCli).then(function () { fail(r || res.stderr || "?", res.stdout); });
-      }
+      if (r !== "ok") { fail(r || res.stderr || "?", res.stdout); return; }
       phase = "install"; t0 = Date.now();
       progSet(t("prog.installing"), 60, "run");
+      startPoll();
       return ksuExec(runScriptCmd("--self-update install")).then(function (r2) {
-        var rr = updResult(r2.stdout);
-        done = true;
-        return poller.then(finalCli).then(function () {
+        return stopPoll().then(function () {
+          var rr = updResult(r2.stdout);
           if (rr !== "ok") { fail(rr || r2.stderr || "?", r2.stdout); return; }
           setFailCount(0); updFailCount = 0;
           var apply = /UPD_APPLY=(\S+)/.exec(String(r2.stdout || ""));
           var needReboot = !!(apply && apply[1] === "reboot");
           updLatest = null;
-          if (needReboot) {
-            // the Zygisk code changed: a reboot prompt right here (the banner at the top says it too), no auto-close
-            progSet(t("prog.doneReboot", { tag: sl.tag }), 100, "ok");
-            document.getElementById("updReboot").style.display = "block";
-            showToast(t("upd.doneReboot", { tag: sl.tag }), 9000);
-          } else {
-            progSet(t("prog.doneHot", { tag: sl.tag }), 100, "ok");
-            showToast(t("upd.doneHot", { tag: sl.tag, n: CLOSE_SECS }), 9000);
-            setTimeout(startClose, 900);
-          }
+          progSet(t(needReboot ? "prog.doneReboot" : "prog.doneHot", { tag: sl.tag }), 100, "ok");
           loadInstalledVersion();
           loadStatus();
+          return progWait().then(function () {   // let the bar reach 100 % before anything else
+            if (needReboot) {
+              // the Zygisk code changed: a reboot prompt right here (the banner at the top says it too), no auto-close
+              document.getElementById("updReboot").style.display = "block";
+              showToast(t("upd.doneReboot", { tag: sl.tag }), 9000);
+            } else {
+              showToast(t("upd.doneHot", { tag: sl.tag, n: CLOSE_SECS }), 9000);
+              setTimeout(startClose, 700);
+            }
+          });
         });
       });
     }).then(function () { done = true; updBusy = false; renderUpdate(); updWinClosable(!closeTimer); }, function () { done = true; updBusy = false; renderUpdate(); updWinClosable(true); });
@@ -2995,7 +3113,9 @@
   });
   document.getElementById("updCheckBtn").addEventListener("click", checkUpdate);
   document.getElementById("updRebootBtn").addEventListener("click", rebootTap);
-  document.getElementById("updWinCloseBtn").addEventListener("click", function () { stopClose(); updWinOpen(false); document.getElementById("updShowBtn").style.display = ""; });
+  document.getElementById("updRetryBtn").addEventListener("click", function () { if (Date.now() >= retryAt && lastSl) installUpdate(lastSl); });
+  document.getElementById("updReportConnBtn").addEventListener("click", reportUpdateBug);
+  document.getElementById("updWinCloseBtn").addEventListener("click", function () { stopClose(); stopRetryTimer(); updWinOpen(false); document.getElementById("updShowBtn").style.display = ""; });
   document.getElementById("updShowBtn").addEventListener("click", function () { updWinOpen(true); updWinClosable(true); });
   document.getElementById("updReportBtn").addEventListener("click", reportUpdateBug);
   document.getElementById("statusBanner").addEventListener("click", devTap);
@@ -3008,7 +3128,7 @@
     progSet(t("prog.notClosed"), 100, "ok");
     showToast(t("upd.closeCancelled"), 9000);
   });
-  document.getElementById("updInstallBtn").addEventListener("click", installUpdate);
+  document.getElementById("updInstallBtn").addEventListener("click", function () { installUpdate(); });
   var addonBusy = false;
   document.getElementById("recOmkUiInstall").addEventListener("click", function () {
     if (addonBusy) return;
