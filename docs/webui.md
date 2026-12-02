@@ -13,7 +13,8 @@ Open the module WebUI from KSU / APatch Manager:
   - **Language** (`System`, `简体中文`, `English`) — follows the system language by default and can be overridden per device.
   - **Color Theme** (`System`, `Light`, `Dark`, `AMOLED` — no reboot required) and GitHub links.
 
-**Action button** (on the module card in your manager): a quick health check, one line per second: Zygisk backend and library, keystore module, keybox, `map[3]` manufacturer, props applied, other modules setting the same props, downloader, module files. Failures come with a code and a help link ([HC codes](troubleshooting.md#hc-01)); the screen closes by itself 10 seconds after the checks. The module card also shows **⬆️ Update: vX (Channel)** after you checked for updates in the WebUI and a newer build is there; any install removes it.
+
+The module card shows **⬆️ Update: vX (Channel)** after you checked for updates in the WebUI and a newer build is there; any install removes it.
 
 Every error has a code: tap it for help. See [Troubleshooting](troubleshooting.md).
 

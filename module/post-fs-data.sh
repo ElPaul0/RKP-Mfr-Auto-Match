@@ -867,7 +867,6 @@ update_module_desc() {
   # A newer release the WebUI found when the user checked (one line, written by the WebUI, removed by every install)
   UPD_NOTE=$(head -n 1 "$UPD_NOTE_FILE" 2>/dev/null | tr -d '\r')
   [ -n "$UPD_NOTE" ] && DESC="$DESC · $UPD_NOTE"
-  [ -f "$MODDIR/action.sh" ] && DESC="$DESC · ▶️ Action: optional quick health check."
   TMP_PROP="${MODPROP}.$$.tmp"
   if awk -v d="$DESC" 'BEGIN{done=0} /^description=/{print "description=" d; done=1; next} {print} END{if(!done) print "description=" d}' "$MODPROP" > "$TMP_PROP" 2>/dev/null; then
     cmp -s "$TMP_PROP" "$MODPROP" || mv "$TMP_PROP" "$MODPROP"

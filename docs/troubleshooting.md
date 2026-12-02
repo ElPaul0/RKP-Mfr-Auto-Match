@@ -2,7 +2,7 @@
 
 [README](../README.md) · **English** · [简体中文](zh-CN/troubleshooting.md)
 
-Every error in the WebUI and in the health check (the **Action** button on this module's card) has a code. Tap an error message that says **Tap for help**, the **Help** link in the status banner on Home, or the **Help** button in the update window, and it opens the help for that code. Anything about this module or its WebUI opens the matching section below. When the message is about how Android itself works (Remote Key Provisioning keyboxes), it opens Android's own documentation instead. Every code is listed here as well, with the same outside links.
+Every error in the WebUI has a code. Tap an error message that says **Tap for help**, the **Help** link in the status banner on Home, or the **Help** button in the update window, and it opens the help for that code. Anything about this module or its WebUI opens the matching section below. When the message is about how Android itself works (Remote Key Provisioning keyboxes), it opens Android's own documentation instead. Every code is listed here as well, with the same outside links.
 
 Still stuck? Turn on the debug log (Settings > Debug Logging), reboot, do what went wrong again, tap **Capture Snapshot**, then **Report Issue**: it opens a pre-filled GitHub issue. Please report there rather than in chats.
 
@@ -14,7 +14,6 @@ Still stuck? Turn on the debug log (Settings > Debug Logging), reboot, do what w
 | [SET-01 to SET-06](#set-01) | Saving settings, the app list, Hot Apply and backups |
 | [LOG-01 to LOG-03](#log-01) | Debug log and Report Issue |
 | [DEV-01](#dev-01) | Developer option |
-| [HC-01 to HC-08](#hc-01) | Health check (Action button) |
 
 ## Status banner (RKP)
 
@@ -131,31 +130,3 @@ Opens: [Remote Key Provisioning](https://source.android.com/docs/core/ota/modula
 
 ### DEV-01
 **The log could not be saved to Download.** The message shows why. Unlock the phone once after boot (shared storage is not ready before that) and check there is free space, then try again.
-
-## Health check (HC)
-
-The **Action** button on this module's card runs a short check, one line per second: ✅ passed, ⚠️ works but worth a look, ❌ failed (with its code), ➖ not used or for information. The screen closes by itself 10 seconds after the last check. It reads the same status as the WebUI and changes nothing.
-
-### HC-01
-**No Zygisk backend.** Same as [RKP-02](#rkp-02).
-
-### HC-02
-**The Zygisk library of this module is missing** (`zygisk/arm64-v8a.so`, `zygisk/armeabi-v7a.so`). The module was not installed completely. Flash the latest zip again and reboot.
-
-### HC-03
-**The keystore module is switched off.** Same as [RKP-03](#rkp-03).
-
-### HC-04
-**No keystore module found.** This module reads the keybox of Oh My Keymint, TrickyStore (and its forks) or TEESimulator. Install one of them first. See [Keystore modules](keystore.md).
-
-### HC-05
-**The keystore module has no keybox.** Same as [RKP-04](#rkp-04).
-
-### HC-06
-**The manufacturer props do not match the keybox.** The line shows which prop has which value. Press **Hot Apply** in the WebUI, or reboot. If it comes back, another module sets the same props after this one: the health check and the WebUI's compatibility card name it.
-
-### HC-07
-**The built-in downloader is missing.** Same as [UPD-02](#upd-02).
-
-### HC-08
-**Module files are missing.** The line lists them. Flash the latest zip again.
