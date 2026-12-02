@@ -932,11 +932,7 @@
         <div id="debugLogPanel" style="margin-top:12px;">
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
             <button type="button" class="btn-chip primary" id="captureLogBtn" data-i18n="btn.capture">Capture Snapshot</button>
-            <button type="button" class="btn-chip primary" id="exportLogBtn" data-i18n="btn.export">Export Log</button>
             <button type="button" class="btn-chip primary" id="reportIssueBtn" data-i18n="btn.reportIssue" disabled>Report Issue</button>
-            <button type="button" class="btn-chip" id="refreshLogBtn" data-i18n="btn.refreshLog">Refresh</button>
-            <button type="button" class="btn-chip" id="copyLogBtn" data-i18n="btn.copy">Copy</button>
-            <button type="button" class="btn-chip" id="clearLogBtn" data-i18n="btn.clear">Clear</button>
           </div>
           <div id="reportDisabledHint" class="setting-desc" style="margin:0 0 10px;" data-i18n="report.disabledHint">Turn on Debug log and reboot to enable Report Issue.</div>
           <div id="reportConfirm" class="suggest-box caution" style="display:none;margin:0 0 10px;">
@@ -946,14 +942,20 @@
               <button type="button" class="btn-chip" id="reportCancelBtn" data-i18n="btn.cancel">Cancel</button>
             </div>
           </div>
-          <div class="log-box" id="debugLogBox" style="max-height:220px;overflow-y:auto;white-space:pre-wrap;" data-i18n="log.empty">Debug log is empty.</div>
+          <!-- Everyone gets the switch, Capture Snapshot and Report Issue (the pre-filled GitHub form). Reading, copying and
+               exporting the log is for developers only (hidden option), so logs go to GitHub issues and not into chats. -->
           <div id="devBox" style="display:none;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
             <div class="setting-title" data-i18n="dev.title">Developer option</div>
             <div class="setting-desc" data-i18n="dev.desc">Save log to Download writes one text file to your Download folder. Share it to get help.</div>
             <div class="setting-desc" id="devHint" style="margin-top:6px;" data-i18n="dev.needLog">Turn on the debug log above first.</div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
               <button type="button" class="btn-chip primary locked" id="devSaveBtn" aria-disabled="true" data-i18n="dev.save">Save log to Download</button>
+              <button type="button" class="btn-chip" id="exportLogBtn" data-i18n="btn.export">Export Log</button>
+              <button type="button" class="btn-chip" id="refreshLogBtn" data-i18n="btn.refreshLog">Refresh</button>
+              <button type="button" class="btn-chip" id="copyLogBtn" data-i18n="btn.copy">Copy</button>
+              <button type="button" class="btn-chip" id="clearLogBtn" data-i18n="btn.clear">Clear</button>
             </div>
+            <div class="log-box" id="debugLogBox" style="max-height:220px;overflow-y:auto;white-space:pre-wrap;margin-top:10px;" data-i18n="log.empty">Debug log is empty.</div>
           </div>
         </div>
       </div>
@@ -1155,10 +1157,10 @@
       "rec.installing": "Downloading and installing...",
       "rec.done": "Installed. Close and reopen the manager, then pull down on the Modules page to refresh",
       "rec.failed": "Could not install ({why}); nothing was changed. You can still get it from the GitHub releases page",
-      "dev.on": "Developer option enabled: Save log to Download is in Settings > Debug Logging",
+      "dev.on": "Developer option enabled: the log tools are in Settings > Debug Logging",
       "dev.already": "Developer option already enabled",
       "dev.title": "Developer option",
-      "dev.desc": "Save log to Download writes one text file to your Download folder: timings of opening this WebUI and of each check, the full diagnostic log (status, props, keystore modules, Zygisk, installed modules, conflicts, debug log), the last boot log, the updater output, and what the phone still has from before the debug log was on (filtered logcat since boot, processes). Never keybox contents. Share the file to get help.",
+      "dev.desc": "Log viewer, Export, Copy, Clear, and Save log to Download (one text file with timings of opening this WebUI and of each check, the full diagnostic log, the last boot log, the updater output, and filtered logcat since boot; never keybox contents). Everyone else reports with Report Issue.",
       "dev.needLog": "Turn on the debug log above first. No reboot needed: the saved file also takes what the phone still has from before (filtered logcat since boot, processes, current state).",
       "dev.save": "Save log to Download",
       "dev.measuring": "Measuring and saving, a few seconds...",
@@ -1274,7 +1276,7 @@
       "settings.stock.desc": "Off by default. Turn this on if a DenyList/Unmount banking or UPI app breaks when global manufacturer is modified. Keeps global manufacturer stock and uses stealth Zygisk spoofing on non-whitelisted apps instead (requires reboot).",
       "settings.debugCard": "Debug Logging",
       "settings.debug.title": "Enable debug log",
-      "settings.debug.desc": "Logs the detected keystore module, Zygisk backend, keybox and prop state, package listing diagnostics, and per-app Zygisk actions to /data/adb/rkp_mfr_auto.log. Off by default.",
+      "settings.debug.desc": "Logs the detected keystore module, Zygisk backend, keybox and prop state, package listing diagnostics, and per-app Zygisk actions to /data/adb/rkp_mfr_auto.log. Off by default. Found a problem? Turn it on, reboot, do what went wrong again, tap Capture Snapshot, then Report Issue: it opens a pre-filled GitHub issue. Please report there, not in chats.",
       "log.empty": "Debug log is empty.",
       "settings.langCard": "Language",
       "settings.lang.desc": "Follow the system language, or pick one manually.",
@@ -1380,10 +1382,10 @@
       "rec.installing": "正在下载并安装……",
       "rec.done": "已安装。请关闭并重新打开管理器，然后在模块页下拉刷新",
       "rec.failed": "无法安装（{why}），未更改任何内容。你仍可从 GitHub 发布页获取",
-      "dev.on": "开发者选项已开启：“保存日志到 Download”位于 设置 > 调试日志",
+      "dev.on": "开发者选项已开启：日志工具位于 设置 > 调试日志",
       "dev.already": "开发者选项已开启",
       "dev.title": "开发者选项",
-      "dev.desc": "“保存日志到 Download”会在下载文件夹写入一个文本文件：打开本 WebUI 和各项检查的耗时、完整诊断日志（状态、属性、密钥库模块、Zygisk、已安装模块、冲突、调试日志）、上次开机日志、更新器输出，以及开启调试日志之前手机上仍保留的信息（开机以来过滤后的 logcat、进程）。不含 keybox 内容。分享此文件即可获得帮助。",
+      "dev.desc": "日志查看、导出、复制、清除，以及“保存日志到 Download”（一个文本文件，包含打开本 WebUI 和各项检查的耗时、完整诊断日志、上次开机日志、更新器输出，以及开机以来过滤后的 logcat；不含 keybox 内容）。其他用户请使用“反馈问题”。",
       "dev.needLog": "请先开启上面的调试日志。无需重启：保存的文件还会包含手机上仍保留的此前信息（开机以来过滤后的 logcat、进程、当前状态）。",
       "dev.save": "保存日志到 Download",
       "dev.measuring": "正在测量并保存，需要几秒钟…",
@@ -1499,7 +1501,7 @@
       "settings.stock.desc": "默认关闭。若修改全局厂商会导致处于 DenyList/卸载状态的应用（银行、UPI）异常，请开启此项。全局厂商保持原始值，改为对非白名单应用使用隐蔽的 Zygisk 伪装（需要重启）。",
       "settings.debugCard": "调试日志",
       "settings.debug.title": "启用调试日志",
-      "settings.debug.desc": "将检测到的密钥库模块、Zygisk 后端、密钥库与属性状态、应用列表诊断信息以及每个应用的 Zygisk 行为记录到 /data/adb/rkp_mfr_auto.log。默认关闭。",
+      "settings.debug.desc": "将检测到的密钥库模块、Zygisk 后端、密钥库与属性状态、应用列表诊断信息以及每个应用的 Zygisk 行为记录到 /data/adb/rkp_mfr_auto.log。默认关闭。遇到问题？开启后重启，重现问题，点“抓取快照”，再点“反馈问题”：会打开预填的 GitHub 问题页面。请在那里反馈，不要在聊天中发送。",
       "log.empty": "调试日志为空。",
       "settings.langCard": "语言",
       "settings.lang.desc": "跟随系统语言，或手动选择。",
@@ -2443,12 +2445,12 @@
     return m ? res + ": " + m[1].slice(0, 160) : res;
   }
   // ---- Developer option (hidden), as in bindhosts: tap the status banner on Home 5 times within 2 seconds.
-  // Not saved: it lasts until the WebUI is closed, and it is on by itself while the debug log switch is on.
-  // It shows "Save log to Download" in Settings > Debug Logging, greyed out until the debug log is on.
+  // Not saved: it lasts until the WebUI is closed. It shows the log viewer, Export, Copy, Clear and "Save log to Download"
+  // (greyed out until the debug log is on) in Settings > Debug Logging. Everyone else reports through Report Issue.
   var devUnlocked = false, devTaps = 0, devTimer = null, devBusy = false;
   function syncDevUi() {
     var on = !!document.getElementById("debugLogToggle").checked;
-    document.getElementById("devBox").style.display = (devUnlocked || on) ? "block" : "none";
+    document.getElementById("devBox").style.display = devUnlocked ? "block" : "none";
     var b = document.getElementById("devSaveBtn");
     b.classList.toggle("locked", !on || devBusy);
     b.setAttribute("aria-disabled", on ? "false" : "true");

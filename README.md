@@ -40,7 +40,7 @@ Easiest first. Details in [docs/roadmap.md](docs/roadmap.md).
 - [x] Auto-read `map[3]` manufacturer from the keybox
 - [x] WebUI (Home / Apps / Settings, themes)
 - [x] Zygisk per-app restore, Pixel Camera detection, editable whitelist
-- [x] Debug log export (private, root-only copy) and a pre-filled bug report button
+- [x] Debug log and a pre-filled bug report button (log tools for developers are hidden)
 - [x] Hot-install and KernelSU / Next update support
 - [x] In-WebUI updater with Release / Pre-release / Canary channels (rolling canary build from CI)
 - [x] Oh My Keymint / TrickyStore / TrickyStore OSS / TEESimulator / TEESimulator-RS detection and keybox discovery

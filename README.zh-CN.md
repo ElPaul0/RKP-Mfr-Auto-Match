@@ -40,7 +40,7 @@
 - [x] 从密钥库自动读取 `map[3]` 厂商
 - [x] WebUI（首页 / 应用 / 设置，主题）
 - [x] Zygisk 按应用恢复、Pixel 相机检测、可编辑白名单
-- [x] 调试日志导出（仅 root 可读的私有副本）和预填的问题反馈按钮
+- [x] 调试日志和预填的问题反馈按钮（开发者日志工具已隐藏）
 - [x] 热安装以及 KernelSU / Next 更新支持
 - [x] WebUI 内置更新器，含正式版 / 预发布 / Canary 通道（CI 滚动 Canary 构建）
 - [x] Oh My Keymint / TrickyStore / TrickyStore OSS / TEESimulator / TEESimulator-RS 检测与密钥库发现
