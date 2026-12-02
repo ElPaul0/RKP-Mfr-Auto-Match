@@ -1187,6 +1187,8 @@
   var CONF_PATH = "/data/adb/rkp_mfr_auto.conf";
   var EXCLUDE_PATH = "/data/adb/rkp_mfr_auto.exclude";
   var PKG_RE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
+  var CAM_AUTO_PATH = "/data/adb/rkp_mfr_auto.cam_auto";
+  var camPkgs = {};
   var MODE_PATH = "/data/adb/rkp_mfr_auto.mode";
   // ---- Backups (module/backup.sh): made before each change of the app list, the list mode and the settings file.
   var BACKUP_SH = "/data/adb/modules/rkp_mfr_auto/backup.sh";
@@ -1379,6 +1381,7 @@
       "apps.manual.desc": "Type its package name. It is switched on in this list right away and takes effect as soon as the app is installed. Installed apps: just use their switch below.",
       "apps.manual.invalid": "That is not a valid package name (for example com.example.app).",
       "apps.manual.already": "Already in the list and switched on.",
+      "apps.manual.camera": "This is the Pixel Camera found on this phone: the module handles it by itself, so it is not in the list.",
       "btn.add": "Add",
       "apps.search": "Search app name or package...",
       "apps.count": "{n} installed ({e} excluded)",
@@ -1653,6 +1656,7 @@
       "apps.manual.desc": "输入其包名。它会立即在此列表中开启，并在应用安装后立即生效。已安装的应用：直接使用下方列表中的开关即可。",
       "apps.manual.invalid": "这不是有效的包名（例如 com.example.app）。",
       "apps.manual.already": "已在列表中并已开启。",
+      "apps.manual.camera": "这是本机检测到的 Pixel 相机：模块会自动处理它，因此不在列表中。",
       "btn.add": "添加",
       "apps.search": "搜索应用名称或包名…",
       "apps.count": "已安装 {n} 个（已排除 {e} 个）",
@@ -2395,7 +2399,9 @@
     var showSys = document.getElementById("showSystemToggle").checked;
     countEl.textContent = t("common.loading");
     var listP = ksuExec(runScriptCmd(showSys ? "--list-apps all" : "--list-apps"));
-    var fileP = ksuExec('cat "' + EXCLUDE_PATH + '" 2>/dev/null');
+    // the list file, then the Pixel Camera packages the module found (rkp_mfr_auto.cam_auto: only on a real Pixel or a
+    // Pixel based ROM, checked at boot). --list-apps leaves those out, and so must the "not installed" entries below.
+    var fileP = ksuExec('cat "' + EXCLUDE_PATH + '" 2>/dev/null; echo "@@CAM"; cat "' + CAM_AUTO_PATH + '" 2>/dev/null');
     return Promise.all([listP, fileP]).then(function (rr) {
       var res = rr[0];
       if (res.errno !== 0 && !res.stdout) {
@@ -2418,9 +2424,12 @@
       // as the app is installed. They are shown with "Not installed" so they can be switched off.
       var seen = {};
       installedApps.forEach(function (a) { seen[a.pkg] = true; });
-      String(rr[1].stdout || "").split("\n").forEach(function (l) {
+      var fileParts = String(rr[1].stdout || "").split("@@CAM");
+      camPkgs = {};
+      String(fileParts[1] || "").split("\n").forEach(function (l) { var c = l.replace(/\r/g, "").trim(); if (c) camPkgs[c] = true; });
+      String(fileParts[0] || "").split("\n").forEach(function (l) {
         var p = l.replace(/\r/g, "").trim();
-        if (PKG_RE.test(p) && !seen[p]) { seen[p] = true; installedApps.push({ pkg: p, type: "user", excluded: true, missing: true, installTs: 0, usedTs: 0 }); }
+        if (PKG_RE.test(p) && !seen[p] && !camPkgs[p]) { seen[p] = true; installedApps.push({ pkg: p, type: "user", excluded: true, missing: true, installTs: 0, usedTs: 0 }); }
       });
 
       for (var bi = 0; bi < installedApps.length; bi++) {
@@ -3254,6 +3263,7 @@
     var input = document.getElementById("manualPkg");
     var p = String(input.value || "").trim();
     if (!PKG_RE.test(p)) { showToast(t("apps.manual.invalid")); return; }
+    if (camPkgs[p]) { showToast(t("apps.manual.camera")); input.value = ""; return; }
     if (!appsLoaded) return;
     var item = null;
     for (var i = 0; i < installedApps.length; i++) if (installedApps[i].pkg === p) { item = installedApps[i]; break; }
