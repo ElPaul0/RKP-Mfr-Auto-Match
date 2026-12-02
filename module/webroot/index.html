@@ -625,6 +625,9 @@
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
+    /* an error with a code: tap it to open the help for that code */
+    .toast.show.has-code { pointer-events: auto; cursor: pointer; }
+    .status-help { display: inline-block; margin-top: 6px; background: transparent; border: none; padding: 0; color: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; opacity: 0.85; }
 
     .reboot-banner {
       display: none;
@@ -805,6 +808,7 @@
         <div>
           <div id="statusTitle" class="status-title" data-i18n="status.checkingTitle">Checking keybox...</div>
           <div id="statusDesc" class="status-desc" data-i18n="status.checkingDesc">Reading active keybox and current manufacturer props.</div>
+          <button type="button" id="statusHelp" class="status-help" style="display:none;"></button>
         </div>
       </div>
 
@@ -1061,10 +1065,11 @@
 
       <div class="card">
         <div class="card-title" data-i18n="settings.linksCard">Links</div>
-        <div class="setting-desc" style="margin-bottom:10px;" data-i18n="settings.links.desc">Open project source or author profile in your browser.</div>
+        <div class="setting-desc" style="margin-bottom:10px;" data-i18n="settings.links.desc">Open the project source, the troubleshooting guide or the author profile in your browser.</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
           <button type="button" class="btn-chip primary" id="openRepoBtn" data-i18n="btn.repo">GitHub Repository</button>
           <button type="button" class="btn-chip" id="openUserBtn" data-i18n="btn.profile">GitHub Profile (@Najip)</button>
+          <button type="button" class="btn-chip" id="openDocsBtn" data-i18n="err.docs">Troubleshooting</button>
         </div>
       </div>
     </section>
@@ -1114,6 +1119,7 @@
           <div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="btn-chip primary" id="updRebootBtn" data-i18n="prog.rebootBtn">Reboot now</button></div>
         </div>
         <div id="updHint" class="setting-desc" style="display:none;margin-top:8px;"></div>
+        <button type="button" class="btn-chip" id="updHelpBtn" style="display:none;margin-top:8px;"></button>
         <button type="button" class="link-quiet" id="updReportConnBtn" style="display:none;" data-i18n="prog.reportConn">Internet works fine? Report it</button>
         <div id="updReport" class="suggest-box caution" style="display:none;margin-top:10px;">
           <div id="updReportText"></div>
@@ -1372,13 +1378,16 @@
       "theme.dark": "Dark",
       "theme.amoled": "AMOLED",
       "settings.linksCard": "Links",
-      "settings.links.desc": "Open project source or author profile in your browser.",
+      "settings.links.desc": "Open the project source, the troubleshooting guide or the author profile in your browser.",
       "nav.home": "Home",
       "nav.apps": "Apps",
       "nav.settings": "Settings",
       "toast.theme": "Theme updated. No reboot required.",
       "toast.savedReboot": "Saved. Waiting for reboot to take effect.",
       "toast.saveFailed": "Failed to save setting.",
+      "err.tapHelp": "Tap for help ({code})",
+      "err.help": "Help ({code})",
+      "err.docs": "Troubleshooting",
       "toast.savedNoReboot": "Saved. No reboot required.",
       "toast.wlSaved": "Saved. Restart app to apply. No reboot required.",
       "toast.wlFailed": "Failed to save whitelist.",
@@ -1619,13 +1628,16 @@
       "theme.dark": "深色",
       "theme.amoled": "AMOLED",
       "settings.linksCard": "链接",
-      "settings.links.desc": "在浏览器中打开项目源码或作者主页。",
+      "settings.links.desc": "在浏览器中打开项目源码、故障排查指南或作者主页。",
       "nav.home": "首页",
       "nav.apps": "应用",
       "nav.settings": "设置",
       "toast.theme": "主题已更新，无需重启。",
       "toast.savedReboot": "已保存，重启后生效。",
       "toast.saveFailed": "保存设置失败。",
+      "err.tapHelp": "点击查看帮助（{code}）",
+      "err.help": "帮助（{code}）",
+      "err.docs": "故障排查",
       "toast.savedNoReboot": "已保存，无需重启。",
       "toast.wlSaved": "已保存。重启应用后生效，无需重启设备。",
       "toast.wlFailed": "保存白名单失败。",
@@ -1765,15 +1777,31 @@
     });
   }
 
-  function showToast(msg, ms) {
+  // code: an error code (UPD-03, RKP-02, ...). The toast then says "Tap for help (CODE)", stays longer, and a tap opens the
+  // help for that code (see helpUrl).
+  var toastCode = "";
+  function showToast(msg, ms, code) {
+    if (code) msg = msg + " \u00B7 " + t("err.tapHelp", { code: code });
     if (typeof window.ksu !== "undefined" && typeof window.ksu.toast === "function") {
       try { window.ksu.toast(msg); } catch (e) {}
     }
     var el = document.getElementById("toast");
     el.textContent = msg;
+    toastCode = code || "";
+    el.classList.toggle("has-code", !!code);
     el.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove("show"); }, ms || 2800);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); el.classList.remove("has-code"); toastCode = ""; }, ms || (code ? 9000 : 2800));
+  }
+  // ---- Error codes. Every error has one; the help is a section of docs/troubleshooting.md (anchor = the code in lower
+  // case), except where someone else documents it better: then HELP_EXT points there (Android's own docs for how Android
+  // and RKP behave). The page lists every code either way, with the same outside links.
+  var UPD_CODE = { badurl: "UPD-01", nodownloader: "UPD-02", nodownload: "UPD-03", badhash: "UPD-04", badzip: "UPD-05", nomanager: "UPD-06", failed: "UPD-07" };
+  var ADD_CODE = { badurl: "ADD-01", nodownloader: "ADD-02", noapi: "ADD-03", noasset: "ADD-04", nodownload: "ADD-05", badzip: "ADD-06", nomanager: "ADD-07", failed: "ADD-08" };
+  var RKP_DOC = "https://source.android.com/docs/core/ota/modular-system/remote-key-provisioning";
+  var HELP_EXT = { "RKP-05": RKP_DOC, "RKP-06": RKP_DOC };
+  function helpUrl(code) {
+    return HELP_EXT[code] || (REPO_URL + "/blob/main/docs/" + (lang === "zh" ? "zh-CN/" : "") + "troubleshooting.md" + (code ? "#" + String(code).toLowerCase() : ""));
   }
 
   function switchTab(target) {
@@ -1807,13 +1835,18 @@
   // Marks an element as filled in by the page, so applyI18n keeps its text (see there).
   function dyn(el) { if (el) el.setAttribute("data-dyn", "1"); return el; }
 
-  function setBanner(kind, title, desc) {
+  var bannerCode = "";
+  function setBanner(kind, title, desc, code) {
     var banner = document.getElementById("statusBanner");
     dyn(document.getElementById("statusTitle"));
     dyn(document.getElementById("statusDesc"));
     banner.className = "status-banner " + kind;
     document.getElementById("statusTitle").textContent = title;
     document.getElementById("statusDesc").textContent = desc;
+    bannerCode = code || "";
+    var hb = dyn(document.getElementById("statusHelp"));
+    hb.textContent = code ? t("err.help", { code: code }) : "";
+    hb.style.display = code ? "" : "none";
   }
 
   function parseKV(text) {
@@ -2077,7 +2110,7 @@
   function loadStatus() {
     return ksuExec(runScriptCmd("--status")).then(function (res) {
       if (res.errno !== 0 && !res.stdout) {
-        setBanner("warn", t("banner.couldNotRead.title"), res.stderr || t("banner.couldNotRead.desc"));
+        setBanner("warn", t("banner.couldNotRead.title"), res.stderr || t("banner.couldNotRead.desc"), "RKP-01");
         renderPropsHealth({});
         return;
       }
@@ -2130,20 +2163,20 @@
       var kbTypeEl = document.getElementById("kbType");
       if (!zygiskBackend) {
         kbTypeEl.innerHTML = isRkp ? '<span class="pill ok">RKP</span>' : '<span class="pill info">-</span>';
-        setBanner("warn", t("banner.zygiskMissing.title"), t("banner.zygiskMissing.desc"));
+        setBanner("warn", t("banner.zygiskMissing.title"), t("banner.zygiskMissing.desc"), "RKP-02");
       } else if (!kbPath) {
         kbTypeEl.innerHTML = '<span class="pill warn">' + escapeHtml(t("common.missing")) + "</span>";
         if (hasWarn(data.WARNINGS, "module_disabled")) {
-          setBanner("warn", t("banner.disabled.title"), t("banner.disabled.desc"));
+          setBanner("warn", t("banner.disabled.title"), t("banner.disabled.desc"), "RKP-03");
         } else {
-          setBanner("warn", t("banner.noKeybox.title"), t("banner.noKeybox.desc"));
+          setBanner("warn", t("banner.noKeybox.title"), t("banner.noKeybox.desc"), "RKP-04");
         }
       } else if (!isRkp) {
         kbTypeEl.innerHTML = '<span class="pill info">' + escapeHtml(t("common.nonRkp")) + "</span>";
-        setBanner("info", t("banner.nonRkp.title"), t("banner.nonRkp.desc"));
+        setBanner("info", t("banner.nonRkp.title"), t("banner.nonRkp.desc"), "RKP-05");
       } else if (!rkpMfr) {
         kbTypeEl.innerHTML = '<span class="pill info">' + escapeHtml(t("common.noMap3")) + "</span>";
-        setBanner("info", t("banner.noMap3.title"), t("banner.noMap3.desc"));
+        setBanner("info", t("banner.noMap3.title"), t("banner.noMap3.desc"), "RKP-06");
       } else {
         kbTypeEl.innerHTML = '<span class="pill ok">RKP</span>';
         setBanner("ok", t("banner.active.title", { zygisk: zygiskBackend, mfr: rkpMfr }), t("banner.active.desc"));
@@ -2182,7 +2215,7 @@
     if (mode !== "black") mode = "white";
     if (mode === listMode) return Promise.resolve();
     return ksuExec("printf '%s\\n' " + mode + ' > "' + MODE_PATH + '" && chmod 0644 "' + MODE_PATH + '" 2>/dev/null').then(function (res) {
-      if (res.errno !== 0) { showToast(t("toast.modeFailed")); return; }
+      if (res.errno !== 0) { showToast(t("toast.modeFailed"), 0, "SET-02"); return; }
       listMode = mode;
       renderAppsMode();
       showToast(t(mode === "black" ? "toast.modeBlack" : "toast.modeWhite"));
@@ -2305,7 +2338,7 @@
       if (res.errno === 0) {
         showToast(t("toast.wlSaved"));
       } else {
-        showToast(t("toast.wlFailed"));
+        showToast(t("toast.wlFailed"), 0, "SET-03");
       }
       renderWhitelist();
     });
@@ -2510,7 +2543,7 @@
       else showToast(sl.newer ? t("upd.newer", { tag: sl.tag }) : sl.comparable ? t("upd.current." + updChannel()) : t("upd.unknown", { tag: sl.tag }));
     }).catch(function (e) {
       updBusy = false; renderUpdate();
-      showToast(t("upd.checkFailed", { why: (e && e.message) || "?" }));
+      showToast(t("upd.checkFailed", { why: (e && e.message) || "?" }), 0, "UPD-08");
     });
   }
   // After a hot update the manager keeps showing its cached copy of the module. Closing the manager app lets it read the
@@ -2735,7 +2768,7 @@
     }).then(function (res) {
       var m = /SAVE_FILE=(.*)/.exec(String(res.stdout || ""));
       if (m) showToast(t("dev.saved", { file: m[1].trim().replace(/^\/(sdcard|storage\/emulated\/0)\//, "") }), 9000);
-      else showToast(t("dev.failed", { why: String(res.stderr || res.stdout || "?").trim().slice(0, 80) }), 9000);
+      else showToast(t("dev.failed", { why: String(res.stderr || res.stdout || "?").trim().slice(0, 80) }), 9000, "DEV-01");
     }).then(function () { devBusy = false; syncDevUi(); }, function () { devBusy = false; syncDevUi(); });
   }
 
@@ -2775,6 +2808,7 @@
     if (updBusy) return;
     lastSl = sl;
     stopClose(); hideUpdNotes(); hideConnGiveUp();
+    document.getElementById("updHelpBtn").style.display = "none";
     updBusy = true; renderUpdate();
     updShow("updNote", "");
     var cliPrefix = "";
@@ -2821,8 +2855,11 @@
       updFailed = res + (detail ? ": " + detail : "");
       updFailCount = conn ? getFailCount() : getFailCount() + 1;
       setFailCount(updFailCount);
-      progSet(t("prog.failed", { why: res }), progPct(), "bad");
-      showToast(t("upd.failed", { why: withDetail(res || "?", out, "UPD") }), 9000);
+      var code = UPD_CODE[res] || "UPD-07";
+      progSet(t("prog.failed", { why: res }) + " [" + code + "]", progPct(), "bad");
+      showToast(t("upd.failed", { why: withDetail(res || "?", out, "UPD") }), 9000, code);
+      var hb = document.getElementById("updHelpBtn");
+      hb.textContent = t("err.help", { code: code }); hb.setAttribute("data-code", code); hb.style.display = "";
       if (conn) { retryAt = Date.now() + RETRY_LOCK * 1000; showConnGiveUp(); }
       else if (updFailCount >= 2) {
         document.getElementById("updReportText").textContent = t("prog.reportAsk", { n: updFailCount });
@@ -3025,7 +3062,7 @@
     return ksuExec(runScriptCmd(arg)).then(function (res) {
       if (res.errno !== 0) {
         updateRestartAppsBtn();
-        showToast(t("toast.restartAppsFailed"));
+        showToast(t("toast.restartAppsFailed"), 0, "SET-04");
         return;
       }
       for (var i = 0; i < installedApps.length; i++) {
@@ -3074,7 +3111,7 @@
       } else {
         el.checked = !el.checked;
         syncDebugUiState();
-        showToast(t("toast.saveFailed"));
+        showToast(t("toast.saveFailed"), 0, "SET-01");
       }
     });
   });
@@ -3098,7 +3135,7 @@
       if (res.errno === 0 && outPath) {
         showToast(t(toastKey, { path: outPath }));
       } else {
-        showToast((res.stderr || "").trim() || t("toast.exportFailed"));
+        showToast((res.stderr || "").trim() || t("toast.exportFailed"), 0, "LOG-01");
       }
     });
   }
@@ -3140,7 +3177,7 @@
       var m = /ADDON_RESULT=(\S+)/.exec(String(res.stdout || ""));
       var r = m ? m[1] : "failed";
       if (r === "ok") showToast(t("rec.done"));
-      else showToast(t("rec.failed", { why: withDetail(r, res.stdout, "ADDON") }), 9000);
+      else showToast(t("rec.failed", { why: withDetail(r, res.stdout, "ADDON") }), 9000, ADD_CODE[r] || "ADD-08");
       addonBusy = false;
       btn.disabled = false;
       loadRecommended();
@@ -3159,7 +3196,7 @@
     showToast(t("toast.reportOpening"));
     return ksuExec(runScriptCmd("--issue-info")).then(function (res) {
       if (res.errno !== 0 || !(res.stdout || "").trim()) {
-        showToast(t("toast.reportFailed"));
+        showToast(t("toast.reportFailed"), 0, "LOG-02");
         return;
       }
       return openExternalUrl(buildIssueUrl(res.stdout));
@@ -3185,7 +3222,7 @@
         document.execCommand("copy");
         showToast(t("toast.logCopied"));
       } catch (e) {
-        showToast(t("toast.copyFailed"));
+        showToast(t("toast.copyFailed"), 0, "LOG-03");
       }
       document.body.removeChild(ta);
     };
@@ -3206,6 +3243,11 @@
 
   document.getElementById("openRepoBtn").addEventListener("click", function () { openExternalUrl(REPO_URL); });
   document.getElementById("openUserBtn").addEventListener("click", function () { openExternalUrl(USER_URL); });
+  document.getElementById("openDocsBtn").addEventListener("click", function () { openExternalUrl(helpUrl("")); });
+  document.getElementById("toast").addEventListener("click", function () { if (toastCode) openExternalUrl(helpUrl(toastCode)); });
+  document.getElementById("updHelpBtn").addEventListener("click", function () { openExternalUrl(helpUrl(this.getAttribute("data-code") || "")); });
+  // the help link sits inside the status banner, whose taps unlock the developer option: keep them apart
+  document.getElementById("statusHelp").addEventListener("click", function (e) { e.stopPropagation(); if (bannerCode) openExternalUrl(helpUrl(bannerCode)); });
 
   document.getElementById("themeGrid").addEventListener("click", function (e) {
     var btn = e.target.closest(".theme-opt");
@@ -3228,7 +3270,7 @@
   document.getElementById("hotApplyBtn").addEventListener("click", function () {
     return ksuExec(runScriptCmd("--hot-apply")).then(function (res) {
       var msg = (res.stdout || res.stderr || "").trim();
-      showToast(msg || (res.errno === 0 ? t("toast.hotApplied") : t("toast.hotFailed")));
+      showToast(msg || (res.errno === 0 ? t("toast.hotApplied") : t("toast.hotFailed")), 0, res.errno === 0 ? "" : "SET-05");
       loadStatus();
     });
   });

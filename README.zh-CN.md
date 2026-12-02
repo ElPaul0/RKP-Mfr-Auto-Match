@@ -23,6 +23,7 @@
 | [安装](docs/zh-CN/install.md) | 安装、热安装、更新、卸载、dry-run |
 | [WebUI](docs/zh-CN/webui.md) | 首页、应用、设置标签页 |
 | [说明](docs/zh-CN/notes.md) | Pixel 相机、严格的银行 / UPI 应用 |
+| [故障排查](docs/zh-CN/troubleshooting.md) | WebUI 中每个错误代码的含义与处理方法 |
 | [路线图](docs/roadmap.md) | 计划内容与原因（英文） |
 
 ## 推荐搭配

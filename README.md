@@ -23,6 +23,7 @@ Found a problem? In the WebUI open **Settings > Report Issue**. If a keystore en
 | [Install](docs/install.md) | Install, hot-install, update, uninstall, dry-run |
 | [WebUI](docs/webui.md) | Home, Apps and Settings tabs |
 | [Notes](docs/notes.md) | Pixel Camera, strict banking / UPI apps |
+| [Troubleshooting](docs/troubleshooting.md) | Every error code in the WebUI, what it means and what to do |
 | [Roadmap](docs/roadmap.md) | What is planned and why |
 
 ## Recommended pair
