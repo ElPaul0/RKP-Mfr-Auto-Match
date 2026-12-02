@@ -14,7 +14,8 @@ The module detects which keystore / attestation provider is installed and reads 
 
 | Keystore module | Module ID | Keybox location |
 | --- | --- | --- |
-| [Oh My Keymint](https://github.com/ITxiao6666/OhMyKeymint) | `oh_my_keymint` | `/data/misc/keystore/omk/keybox.xml` |
+| [Oh My Keymint](https://github.com/qwq233/OhMyKeymint) (original by James Clef / qwq233, preferred) | `oh_my_keymint` | `/data/misc/keystore/omk/keybox.xml` |
+| Oh My Keymint forks (for example [ITxiao6666/OhMyKeymint](https://github.com/ITxiao6666/OhMyKeymint)) | `oh_my_keymint` | `/data/misc/keystore/omk/keybox.xml` (same layout, still supported) |
 | [TrickyStore](https://github.com/5ec1cff/TrickyStore) | `tricky_store` | `/data/adb/tricky_store/keybox.xml` |
 | [TrickyStore OSS](https://github.com/beakthoven/TrickyStoreOSS) | `tricky_store` | `/data/adb/tricky_store/keybox.xml` (+ `[file.xml]` headers in `target.txt`) |
 | [TEESimulator-RS](https://github.com/Enginex0/TEESimulator-RS) | `tricky_store` | `/data/adb/tricky_store/keybox.xml` (+ `[file.xml]` headers in `target.txt`) |
@@ -28,6 +29,8 @@ How the active keybox is chosen:
 - **Multi-keybox setups are understood.** TEESimulator profiles and TrickyStore / TEESimulator-RS `[file.xml]` headers are all parsed, so an alternate keybox is still found.
 - **Conflicts are reported.** If more than one keystore module is enabled, or the keyboxes in use declare different manufacturers, the WebUI shows a compatibility warning instead of silently picking one.
 - **Disabled modules are not used.** If the only keystore module is disabled, the module waits instead of spoofing from stale data.
+
+The **original Oh My Keymint by qwq233 is the preferred setup** and the one the recommended WebUI addon below is built for. Forks of it keep working here: they share the module id and keybox location, the WebUI names the fork's author so you can tell which one is installed, and nothing about the manufacturer matching changes.
 
 Only one keystore module should stay active: they hook the same keystore path, and installing a second one usually disables or breaks the first.
 
@@ -79,7 +82,7 @@ The WebUI is fully translated into English and Simplified Chinese; missing strin
 
 ## Recommended pair
 
-[Najip/OhMyKeymint-webui-addon](https://github.com/Najip/OhMyKeymint-webui-addon): a separate KernelSU WebUI addon for Oh My Keymint. It edits OMK's target list, trust values, device identity, filter and TEE / StrongBox keyboxes, and shows OMK's status on its first page and in the module manager.
+[Najip/OhMyKeymint-webui-addon](https://github.com/Najip/OhMyKeymint-webui-addon): a separate KernelSU WebUI addon for the original [Oh My Keymint](https://github.com/qwq233/OhMyKeymint) by qwq233. It edits OMK's target list, trust values, device identity, filter and TEE / StrongBox keyboxes, and shows OMK's status on its first page and in the module manager.
 
 The Home tab here has a **Recommended modules** card for it: 🟢 green when it is installed, 🟡 yellow with an **Install** button when it is not. The button opens the latest release page in your browser so you can download the zip.
 
@@ -111,5 +114,6 @@ Easiest first. Details in [docs/roadmap.md](docs/roadmap.md).
 ## Credits
 
 - [dlagia](https://github.com/dlagia): original idea and RKP manufacturer fix script ([`archive/fix-rkp.sh`](archive/fix-rkp.sh)). This module grew from it.
-- [ITxiao6666/OhMyKeymint](https://github.com/ITxiao6666/OhMyKeymint): the setup this was originally tested against.
+- [qwq233/OhMyKeymint](https://github.com/qwq233/OhMyKeymint): the original Oh My Keymint, the preferred keystore module.
+- [ITxiao6666/OhMyKeymint](https://github.com/ITxiao6666/OhMyKeymint): a fork of it, the setup this was first tested against; still supported.
 - [5ec1cff/TrickyStore](https://github.com/5ec1cff/TrickyStore), [beakthoven/TrickyStoreOSS](https://github.com/beakthoven/TrickyStoreOSS), [JingMatrix/TEESimulator](https://github.com/JingMatrix/TEESimulator), [Enginex0/TEESimulator-RS](https://github.com/Enginex0/TEESimulator-RS): supported keystore providers.

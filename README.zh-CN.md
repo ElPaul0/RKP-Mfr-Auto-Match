@@ -14,7 +14,8 @@
 
 | 密钥库模块 | 模块 ID | 密钥库位置 |
 | --- | --- | --- |
-| [Oh My Keymint](https://github.com/ITxiao6666/OhMyKeymint) | `oh_my_keymint` | `/data/misc/keystore/omk/keybox.xml` |
+| [Oh My Keymint](https://github.com/qwq233/OhMyKeymint)（James Clef / qwq233 的原版，首选） | `oh_my_keymint` | `/data/misc/keystore/omk/keybox.xml` |
+| Oh My Keymint 分支版本（例如 [ITxiao6666/OhMyKeymint](https://github.com/ITxiao6666/OhMyKeymint)） | `oh_my_keymint` | `/data/misc/keystore/omk/keybox.xml`（结构相同，仍受支持） |
 | [TrickyStore](https://github.com/5ec1cff/TrickyStore) | `tricky_store` | `/data/adb/tricky_store/keybox.xml` |
 | [TrickyStore OSS](https://github.com/beakthoven/TrickyStoreOSS) | `tricky_store` | `/data/adb/tricky_store/keybox.xml`（以及 `target.txt` 中的 `[file.xml]` 标题） |
 | [TEESimulator-RS](https://github.com/Enginex0/TEESimulator-RS) | `tricky_store` | `/data/adb/tricky_store/keybox.xml`（以及 `target.txt` 中的 `[file.xml]` 标题） |
@@ -28,6 +29,8 @@
 - **支持多密钥库配置。** 会解析 TEESimulator 的 profile，以及 TrickyStore / TEESimulator-RS 的 `[file.xml]` 标题，因此备用密钥库也能被发现。
 - **冲突会被报告。** 若同时启用多个密钥库模块，或正在使用的密钥库声明了不同的厂商，WebUI 会显示兼容性提示，而不是静默选择其中一个。
 - **不会使用已禁用的模块。** 如果唯一的密钥库模块处于禁用状态，模块会等待，而不是用过期数据伪装。
+
+**首选 qwq233 的原版 Oh My Keymint**，下面推荐的 WebUI 附加模块也是为它而做。它的分支版本在这里依然可用：它们使用相同的模块 ID 和密钥库位置，WebUI 会显示分支作者以便你分辨安装的是哪一个，厂商匹配逻辑不变。
 
 同一时间只应保留一个密钥库模块：它们挂接同一个 keystore 路径，安装第二个通常会禁用或破坏第一个。
 
@@ -80,7 +83,7 @@ WebUI 已完整翻译为英文和简体中文，缺失的字符串会回退到�
 
 ## 推荐搭配
 
-[Najip/OhMyKeymint-webui-addon](https://github.com/Najip/OhMyKeymint-webui-addon)：Oh My Keymint 的独立 KernelSU WebUI 附加模块。可编辑 OMK 的目标列表、信任值、设备身份、过滤以及 TEE / StrongBox keybox，并在其首页和模块管理器中显示 OMK 状态。
+[Najip/OhMyKeymint-webui-addon](https://github.com/Najip/OhMyKeymint-webui-addon)：原版 [Oh My Keymint](https://github.com/qwq233/OhMyKeymint)（qwq233）的独立 KernelSU WebUI 附加模块。可编辑 OMK 的目标列表、信任值、设备身份、过滤以及 TEE / StrongBox keybox，并在其首页和模块管理器中显示 OMK 状态。
 
 本模块的主页有对应的**推荐模块**卡片：已安装时显示 🟢 绿色，未安装时显示 🟡 黄色和**安装**按钮。按钮会在浏览器中打开最新发布页，供你下载 zip。
 
@@ -112,5 +115,6 @@ WebUI 已完整翻译为英文和简体中文，缺失的字符串会回退到�
 ## 致谢
 
 - [dlagia](https://github.com/dlagia)：最初的想法与 RKP 厂商修复脚本（[`archive/fix-rkp.sh`](archive/fix-rkp.sh)），本模块由此发展而来。
-- [ITxiao6666/OhMyKeymint](https://github.com/ITxiao6666/OhMyKeymint)：最初测试所用的环境。
+- [qwq233/OhMyKeymint](https://github.com/qwq233/OhMyKeymint)：原版 Oh My Keymint，首选的密钥库模块。
+- [ITxiao6666/OhMyKeymint](https://github.com/ITxiao6666/OhMyKeymint)：它的分支版本，最初测试所用的环境，仍受支持。
 - [5ec1cff/TrickyStore](https://github.com/5ec1cff/TrickyStore)、[beakthoven/TrickyStoreOSS](https://github.com/beakthoven/TrickyStoreOSS)、[JingMatrix/TEESimulator](https://github.com/JingMatrix/TEESimulator)、[Enginex0/TEESimulator-RS](https://github.com/Enginex0/TEESimulator-RS)：受支持的密钥库提供者。
