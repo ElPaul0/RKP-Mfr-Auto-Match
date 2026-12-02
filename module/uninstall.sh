@@ -14,5 +14,6 @@ rm -f /data/adb/rkp_mfr_auto.conf \
       /data/adb/rkp_mfr_auto.update.log \
       /data/adb/rkp_mfr_auto.log
 rm -f /data/adb/rkp_mfr_auto.seen.*
-rm -rf /data/adb/rkp_mfr_auto_export
+rm -rf /data/adb/rkp_mfr_auto_export /data/adb/rkp_mfr_auto_backup
+rm -f /data/adb/rkp_mfr_auto.update.note /data/adb/rkp_mfr_auto.update.progress
 exit 0

@@ -1569,12 +1569,6 @@ if [ "$1" = "--keybox" ]; then
   exit 0
 fi
 
-# --desc: only rewrite the text on the module card (the WebUI calls it after writing or removing the update note)
-if [ "$1" = "--desc" ]; then
-  update_module_desc
-  exit 0
-fi
-
 if [ "$1" = "--status" ]; then
   PENDING_REBOOT=0
   [ -f "$REBOOT_FLAG" ] && PENDING_REBOOT=1

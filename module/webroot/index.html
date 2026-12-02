@@ -416,6 +416,11 @@
     .app-icon.has-img .ph { display: none; }
     .app-item .info { min-width: 0; flex: 1; }
     .manual-add { margin: 2px 0 12px; }
+    .bk-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .bk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface-alt); border-radius: 10px; padding: 9px 12px; }
+    .bk-row .info { min-width: 0; flex: 1; }
+    .bk-row .bk-name { font-size: 13px; font-weight: 600; }
+    .bk-row .bk-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
     .manual-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
     .manual-row .search-input { margin: 0; flex: 1; min-width: 0; }
     .app-item .info .app-name { font-size: 14px; word-break: break-word; }
@@ -1083,6 +1088,13 @@
       </div>
 
       <div class="card">
+        <div class="card-title" data-i18n="bk.title">Backups</div>
+        <div class="setting-desc" data-i18n="bk.desc">Your app list, list mode and settings are backed up before they change (at most once every 10 minutes while you edit). The newest 20 of each are kept. Restoring backs up the current one first, so a restore can be undone the same way.</div>
+        <div id="bkList" class="bk-list"></div>
+        <div style="display:flex;gap:8px;margin-top:10px;"><button type="button" class="btn-chip" id="bkNowBtn" data-i18n="bk.now">Back up now</button></div>
+      </div>
+
+      <div class="card">
         <div class="card-title" data-i18n="settings.linksCard">Links</div>
         <div class="setting-desc" style="margin-bottom:10px;" data-i18n="settings.links.desc">Open the project source, the troubleshooting guide or the author profile in your browser.</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
@@ -1173,6 +1185,9 @@
   var EXCLUDE_PATH = "/data/adb/rkp_mfr_auto.exclude";
   var PKG_RE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
   var MODE_PATH = "/data/adb/rkp_mfr_auto.mode";
+  // ---- Backups (module/backup.sh): made before each change of the app list, the list mode and the settings file.
+  var BACKUP_SH = "/data/adb/modules/rkp_mfr_auto/backup.sh";
+  function bkSave(kind) { return 'sh "' + BACKUP_SH + '" save ' + kind + " >/dev/null 2>&1; "; }
   var DEBUG_LOG_PATH = "/data/adb/rkp_mfr_auto.log";
   var REPO_URL = "https://github.com/Najip/RKP-Mfr-Auto-Match";
   var USER_URL = "https://github.com/Najip";
@@ -1419,6 +1434,24 @@
       "err.tapHelp": "Tap for help ({code})",
       "err.help": "Help ({code})",
       "err.docs": "Troubleshooting",
+      "bk.title": "Backups",
+      "bk.desc": "Your app list, list mode and settings are backed up before they change (at most once every 10 minutes while you edit). The newest 20 of each are kept. Restoring backs up the current one first, so a restore can be undone the same way.",
+      "bk.now": "Back up now",
+      "bk.none": "No backups yet. One is made the first time you change something, or tap Back up now.",
+      "bk.kind.exclude": "App list",
+      "bk.kind.mode": "List mode",
+      "bk.kind.conf": "Settings",
+      "bk.apps": "{n} app(s)",
+      "bk.debugOn": "Debug log on",
+      "bk.debugOff": "Debug log off",
+      "bk.restore": "Restore",
+      "bk.confirm": "Tap again to restore",
+      "bk.restored.exclude": "App list restored. Apps use it from their next start (no reboot needed).",
+      "bk.restored.mode": "List mode restored. Apps use it from their next start.",
+      "bk.restored.conf": "Settings restored.",
+      "bk.failed": "Could not restore ({why})",
+      "bk.nowDone": "Backed up.",
+      "bk.nowSame": "Nothing changed since the last backup.",
       "toast.savedNoReboot": "Saved. No reboot required.",
       "toast.wlSaved": "Saved. Restart app to apply. No reboot required.",
       "toast.wlFailed": "Failed to save whitelist.",
@@ -1675,6 +1708,24 @@
       "err.tapHelp": "点击查看帮助（{code}）",
       "err.help": "帮助（{code}）",
       "err.docs": "故障排查",
+      "bk.title": "备份",
+      "bk.desc": "应用列表、列表模式和设置在更改前会自动备份（编辑期间最多每 10 分钟一次）。每种保留最新的 20 份。恢复前会先备份当前内容，因此恢复也可以用同样方式撤销。",
+      "bk.now": "立即备份",
+      "bk.none": "暂无备份。首次更改时会自动备份，也可以点“立即备份”。",
+      "bk.kind.exclude": "应用列表",
+      "bk.kind.mode": "列表模式",
+      "bk.kind.conf": "设置",
+      "bk.apps": "{n} 个应用",
+      "bk.debugOn": "调试日志开启",
+      "bk.debugOff": "调试日志关闭",
+      "bk.restore": "恢复",
+      "bk.confirm": "再点一次以恢复",
+      "bk.restored.exclude": "应用列表已恢复。应用下次启动时生效（无需重启）。",
+      "bk.restored.mode": "列表模式已恢复。应用下次启动时生效。",
+      "bk.restored.conf": "设置已恢复。",
+      "bk.failed": "无法恢复（{why}）",
+      "bk.nowDone": "已备份。",
+      "bk.nowSame": "自上次备份以来没有变化。",
       "toast.savedNoReboot": "已保存，无需重启。",
       "toast.wlSaved": "已保存。重启应用后生效，无需重启设备。",
       "toast.wlFailed": "保存白名单失败。",
@@ -1853,6 +1904,7 @@
     if (target === "apps" && !appsLoaded) {
       loadInstalledApps();
     }
+    if (target === "settings") loadBackups();
   }
 
   function applyTheme(theme, notify) {
@@ -2251,7 +2303,7 @@
   function setListMode(mode) {
     if (mode !== "black") mode = "white";
     if (mode === listMode) return Promise.resolve();
-    return ksuExec("printf '%s\\n' " + mode + ' > "' + MODE_PATH + '" && chmod 0644 "' + MODE_PATH + '" 2>/dev/null').then(function (res) {
+    return ksuExec(bkSave("mode") + "printf '%s\\n' " + mode + ' > "' + MODE_PATH + '" && chmod 0644 "' + MODE_PATH + '" 2>/dev/null').then(function (res) {
       if (res.errno !== 0) { showToast(t("toast.modeFailed"), 0, "SET-02"); return; }
       listMode = mode;
       renderAppsMode();
@@ -2427,7 +2479,7 @@
       .map(function (a) { return a.pkg; })
       .filter(function (p) { return PKG_RE.test(p); });
     var payload = custom.join("\\n") + (custom.length ? "\\n" : "");
-    return ksuExec('printf \'' + payload + '\' > "' + EXCLUDE_PATH + '" && chmod 0644 "' + EXCLUDE_PATH + '" 2>/dev/null').then(function (res) {
+    return ksuExec(bkSave("exclude") + 'printf \'' + payload + '\' > "' + EXCLUDE_PATH + '" && chmod 0644 "' + EXCLUDE_PATH + '" 2>/dev/null').then(function (res) {
       if (res.errno === 0) {
         showToast(t("toast.wlSaved"));
       } else {
@@ -2442,7 +2494,7 @@
     var spoofVendor = "0";
     var stockGlobal = "0";
     var debugLog = document.getElementById("debugLogToggle").checked ? "1" : "0";
-    var cmd = "printf 'SPOOF_VENDOR_MFR=%s\\nSTOCK_GLOBAL_MFR=%s\\nDEBUG_LOG=%s\\n' '" +
+    var cmd = bkSave("conf") + "printf 'SPOOF_VENDOR_MFR=%s\\nSTOCK_GLOBAL_MFR=%s\\nDEBUG_LOG=%s\\n' '" +
       spoofVendor + "' '" + stockGlobal + "' '" + debugLog + "' > \"" + CONF_PATH +
       "\" && chmod 0644 \"" + CONF_PATH + "\" 2>/dev/null";
     if (markReboot) {
@@ -2617,7 +2669,7 @@
     var sl = updLatest[updChannel()];
     var CH = { release: "Release", pre: "Pre-release", canary: "Canary" };
     var note = sl && sl.newer ? "\u2B06\uFE0F Update: " + String(sl.tag).replace(/[^A-Za-z0-9._+-]/g, "") + " (" + CH[updChannel()] + ")" : "";
-    return ksuExec((note ? "printf '%s\\n' '" + note + "' > \"" + UPD_NOTE_FILE + "\"" : "rm -f \"" + UPD_NOTE_FILE + "\"") + "; " + runScriptCmd("--desc") + " >/dev/null 2>&1");
+    return ksuExec((note ? "printf '%s\\n' '" + note + "' > \"" + UPD_NOTE_FILE + "\"" : "rm -f \"" + UPD_NOTE_FILE + "\"") + "; " + runScriptCmd("--refresh-desc") + " >/dev/null 2>&1");
   }
   function checkUpdate() {
     if (updBusy) return;
@@ -2973,8 +3025,12 @@
     var url = String(sl.zip).replace(/'/g, "");
     var sha = /^sha256:[0-9a-fA-F]{64}$/.test(sl.sha || "") ? " '" + sl.sha + "'" : "";
     function fetchTry(tryNo) {
-      t0 = Date.now(); startPoll();
-      return ksuExec(runScriptCmd("--self-update fetch '" + url + "'" + sha)).then(function (res) {
+      // Start from an empty output: the previous update's progress file and zip are still there until the script gets to
+      // them (it first looks at the keybox setup, which takes a moment), and the first reads would show them.
+      return ksuExec('rm -f "' + PROG_FILE + '" "' + ZIP_FILE + '" "' + ZIP_FILE + '.part"').then(function () {
+        t0 = Date.now(); startPoll();
+        return ksuExec(runScriptCmd("--self-update fetch '" + url + "'" + sha));
+      }).then(function (res) {
         return stopPoll().then(function () {
           var r = updResult(res.stdout);
           if (r === "ok" || !isConnFail(r, detailOf(res.stdout)) || tryNo >= NET_TRIES) return res;
@@ -3024,6 +3080,74 @@
       });
     }).then(function () { done = true; updBusy = false; renderUpdate(); updWinClosable(!closeTimer); }, function () { done = true; updBusy = false; renderUpdate(); updWinClosable(true); });
   }
+
+  function fmtStamp(sec) {
+    var d = new Date(sec * 1000);
+    if (!sec || isNaN(d.getTime())) return "?";
+    try { return d.toLocaleString(lang === "zh" ? "zh-CN" : undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); }
+    catch (e) { return d.toISOString().slice(0, 16).replace("T", " "); }
+  }
+  function bkSummary(kind, v) {
+    if (kind === "exclude") return t("bk.apps", { n: parseInt(v, 10) || 0 });
+    if (kind === "mode") return t(v === "black" ? "apps.mode.black" : "apps.mode.white");
+    return t(v === "debug1" ? "bk.debugOn" : "bk.debugOff");
+  }
+  var bkArmed = "", bkArmTimer = null;
+  function loadBackups() {
+    var box = document.getElementById("bkList");
+    return ksuExec('sh "' + BACKUP_SH + '" list 2>/dev/null').then(function (res) {
+      var rows = String(res.stdout || "").split("\n").map(function (l) {
+        var m = /^BK=(exclude|mode|conf)\|([^|]+)\|(\d*)\|(.*)$/.exec(l.trim());
+        return m ? { kind: m[1], file: m[2], ts: parseInt(m[3], 10) || 0, sum: m[4] } : null;
+      }).filter(Boolean).sort(function (a, b) { return b.ts - a.ts || (b.file > a.file ? 1 : -1); });
+      if (!rows.length) { box.innerHTML = '<div class="setting-desc">' + escapeHtml(t("bk.none")) + "</div>"; return; }
+      box.innerHTML = rows.slice(0, 30).map(function (r) {
+        return '<div class="bk-row"><div class="info"><div class="bk-name">' + escapeHtml(t("bk.kind." + r.kind)) + "</div>" +
+          '<div class="bk-meta">' + escapeHtml(fmtStamp(r.ts) + " \u00B7 " + bkSummary(r.kind, r.sum)) + "</div></div>" +
+          '<button type="button" class="btn-chip" data-bk="' + escapeHtml(r.file) + '">' + escapeHtml(t("bk.restore")) + "</button></div>";
+      }).join("");
+    });
+  }
+  // Restore: tap twice (the first tap asks "Tap again"), then reload what it changed.
+  function restoreBackup(btn) {
+    var file = btn.getAttribute("data-bk");
+    if (!/^(exclude|mode|conf)\.[0-9]{8}-[0-9]{6}(-[0-9]+)?$/.test(file)) return;
+    if (bkArmed !== file) {
+      bkArmed = file; btn.textContent = t("bk.confirm");
+      clearTimeout(bkArmTimer);
+      bkArmTimer = setTimeout(function () { bkArmed = ""; btn.textContent = t("bk.restore"); }, 3000);
+      return;
+    }
+    clearTimeout(bkArmTimer); bkArmed = ""; btn.disabled = true;
+    ksuExec('sh "' + BACKUP_SH + '" restore \'' + file + "'").then(function (res) {
+      var out = String(res.stdout || "");
+      if (!/BK_RESULT=ok/.test(out)) {
+        var why = (/BK_RESULT=(\S+)/.exec(out) || [])[1] || String(res.stderr || "?").trim().slice(0, 60);
+        showToast(t("bk.failed", { why: why }), 0, "SET-06");
+        btn.disabled = false; btn.textContent = t("bk.restore");
+        return;
+      }
+      var kind = file.split(".")[0];
+      var after = kind === "exclude" ? (appsLoaded ? loadInstalledApps() : Promise.resolve())
+        : kind === "mode" ? loadListMode() : loadStatus();
+      return Promise.resolve(after).then(function () {
+        showToast(t("bk.restored." + kind), 6000);
+        return loadBackups();
+      });
+    });
+  }
+  document.getElementById("bkList").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-bk]");
+    if (b && !b.disabled) restoreBackup(b);
+  });
+  document.getElementById("bkNowBtn").addEventListener("click", function () {
+    ksuExec('sh "' + BACKUP_SH + '" now').then(function (res) {
+      var out = String(res.stdout || "");
+      if (res.errno !== 0 || /failed/.test(out)) showToast(t("bk.failed", { why: "now" }), 0, "SET-06");
+      else showToast(t(/BK_RESULT=ok/.test(out) ? "bk.nowDone" : "bk.nowSame"));
+      loadBackups();
+    });
+  });
 
   // Recommended pair: the OMK WebUI addon. Green when installed, yellow when not.
   function loadRecommended() {

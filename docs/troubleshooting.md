@@ -11,7 +11,7 @@ Still stuck? Turn on the debug log (Settings > Debug Logging), reboot, do what w
 | [RKP-01 to RKP-06](#rkp-01) | Status banner on Home |
 | [UPD-01 to UPD-08](#upd-01) | Updating this module (Settings > Updates) |
 | [ADD-01 to ADD-08](#add-01) | Installing the Oh My Keymint WebUI addon (Home > Recommended modules) |
-| [SET-01 to SET-05](#set-01) | Saving settings, the app list and Hot Apply |
+| [SET-01 to SET-06](#set-01) | Saving settings, the app list, Hot Apply and backups |
 | [LOG-01 to LOG-03](#log-01) | Debug log and Report Issue |
 | [DEV-01](#dev-01) | Developer option |
 | [HC-01 to HC-08](#hc-01) | Health check (Action button) |
@@ -112,6 +112,9 @@ Opens: [Remote Key Provisioning](https://source.android.com/docs/core/ota/modula
 
 ### SET-05
 **Hot Apply failed.** Hot Apply sets the manufacturer props again without a reboot. The message shows what the script answered. Reboot instead: the module applies everything at boot.
+
+### SET-06
+**A backup could not be restored (or made).** The message says why: `missing` (the backup was deleted meanwhile), `badname`, or `failed` (`/data` full or the WebUI lost root access). Nothing was changed. Backups are in `/data/adb/rkp_mfr_auto_backup`.
 
 ## Debug log (LOG)
 
