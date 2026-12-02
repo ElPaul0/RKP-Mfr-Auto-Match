@@ -11,6 +11,7 @@ rm -f /data/adb/rkp_mfr_auto.conf \
       /data/adb/rkp_mfr_auto.cam_auto \
       /data/adb/rkp_mfr_auto.cam_auto.tmp \
       /data/adb/rkp_mfr_auto.reboot \
+      /data/adb/rkp_mfr_auto.update.log \
       /data/adb/rkp_mfr_auto.log
 rm -f /data/adb/rkp_mfr_auto.seen.*
 rm -rf /data/adb/rkp_mfr_auto_export

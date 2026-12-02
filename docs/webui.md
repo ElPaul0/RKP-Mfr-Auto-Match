@@ -7,6 +7,7 @@ Open the module WebUI from KSU / APatch Manager:
 - **Apps**: editable whitelist of installed apps excluded from spoofing, or switch it to a blacklist (every app except the ones you pick; whitelist is the default). Search and a system-apps toggle; no reboot required. Pixel Camera is handled on its own and doesn't show up here.
 - **Settings**:
   - **Debug logging** (off by default; no reboot required) with **Capture Snapshot**, **Export Log** (root-only copy at `/data/adb/rkp_mfr_auto_export/`, mode 0600), **Report Issue** (opens a pre-filled GitHub bug report), **Refresh**, **Copy**, and **Clear**.
+  - **Updates**: pick a channel (**Release** is the default, **Pre-release**, or **Canary**), press **Check for update** and, when there is a newer build on that channel, **Update to ...** downloads it from this repository's GitHub releases and installs it with your module manager. No browser needed. See [Updates and canary](install.md#updates-and-canary).
   - **Language** (`System`, `简体中文`, `English`) — follows the system language by default and can be overridden per device.
   - **Color Theme** (`System`, `Light`, `Dark`, `AMOLED` — no reboot required) and GitHub links.
 

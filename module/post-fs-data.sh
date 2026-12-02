@@ -1307,6 +1307,46 @@ if [ "$1" = "--install-addon" ]; then
   exit 0
 fi
 
+# --self-update fetch <url> | install: update this module from a release zip (WebUI: Settings > Updates).
+# fetch    downloads the zip (only from this repository's GitHub releases) and checks that it is this module
+# install  runs the manager's own installer (KernelSU, APatch or Magisk) on that zip. The installer keeps the
+#          hot-install rule: when the native Zygisk code did not change nothing needs a reboot, otherwise the
+#          module card and the WebUI banner ask for one. The installer's output is in /data/adb/rkp_mfr_auto.update.log.
+# Prints UPD_RESULT=ok|<reason>.
+if [ "$1" = "--self-update" ]; then
+  SU_BASE="https://github.com/Najip/RKP-Mfr-Auto-Match/releases/download/"
+  SU_ZIP="${RKP_TEST_TMP:-${TMPDIR:-/data/local/tmp}}/rkp_mfr_auto_update.zip"
+  SU_LOG="${RKP_TEST_ADB:-/data/adb}/rkp_mfr_auto.update.log"
+  su_ours() { [ -f "$1" ] && unzip -p "$1" module.prop 2>/dev/null | tr -d '\r' | grep -q '^id=rkp_mfr_auto$'; }
+  case "$2" in
+    fetch)
+      case "$3" in "$SU_BASE"*.zip) ;; *) echo "UPD_RESULT=badurl"; exit 0 ;; esac
+      case "$3" in *[!A-Za-z0-9._/:+%-]*) echo "UPD_RESULT=badurl"; exit 0 ;; esac
+      rm -f "$SU_ZIP"
+      if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 15 --max-time 180 -o "$SU_ZIP" "$3" 2>/dev/null
+      elif command -v wget >/dev/null 2>&1; then wget -q -O "$SU_ZIP" "$3" 2>/dev/null
+      else echo "UPD_RESULT=nodownloader"; exit 0; fi
+      [ -s "$SU_ZIP" ] || { rm -f "$SU_ZIP"; echo "UPD_RESULT=nodownload"; exit 0; }
+      su_ours "$SU_ZIP" || { rm -f "$SU_ZIP"; echo "UPD_RESULT=badzip"; exit 0; }
+      echo "UPD_RESULT=ok"
+      ;;
+    install)
+      su_ours "$SU_ZIP" || { echo "UPD_RESULT=badzip"; exit 0; }
+      if [ -n "$RKP_TEST_MANAGER" ]; then MGR="$RKP_TEST_MANAGER"; else
+        MGR=""
+        for k in /data/adb/ksud /data/adb/ksu/bin/ksud; do [ -x "$k" ] && { MGR="$k module install"; break; }; done
+        if [ -z "$MGR" ]; then for a in /data/adb/apd /data/adb/ap/bin/apd; do [ -x "$a" ] && { MGR="$a module install"; break; }; done; fi
+        if [ -z "$MGR" ] && command -v magisk >/dev/null 2>&1; then MGR="magisk --install-module"; fi
+      fi
+      [ -n "$MGR" ] || { rm -f "$SU_ZIP"; echo "UPD_RESULT=nomanager"; exit 0; }
+      if $MGR "$SU_ZIP" > "$SU_LOG" 2>&1; then echo "UPD_RESULT=ok"; else echo "UPD_RESULT=failed"; fi
+      rm -f "$SU_ZIP"
+      ;;
+    *) echo "usage: --self-update fetch <url> | install" ;;
+  esac
+  exit 0
+fi
+
 if [ "$1" = "--refresh-desc" ]; then
   update_module_desc
   exit 0

@@ -948,6 +948,34 @@
         </div>
       </div>
 
+      <div class="card" id="updCard">
+        <div class="card-title" data-i18n="upd.title">Updates</div>
+        <div class="setting-desc" data-i18n="upd.desc">Checks GitHub only when you press the button. Pick a channel from the dropdown: Release (default, full releases only), Pre-release, or Canary (the newest build of the main branch, may be broken).</div>
+        <div class="kv-row" style="margin-top:12px;">
+          <span class="kv-key" data-i18n="upd.channel">Channel</span>
+          <select id="updChannelSel" class="sort-select" style="flex:0 1 190px;" aria-label="Update channel">
+            <option value="release" data-i18n="upd.ch.release">Release</option>
+            <option value="pre" data-i18n="upd.ch.pre">Pre-release</option>
+            <option value="canary" data-i18n="upd.ch.canary">Canary</option>
+          </select>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key" data-i18n="upd.installed">Installed version</span>
+          <span class="kv-val" id="updInstalled">-</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key" data-i18n="upd.latest">Latest on this channel</span>
+          <span class="kv-val" id="updLatest">-</span>
+        </div>
+        <div class="setting-desc" id="updWarn" style="display:none;margin-top:8px;"></div>
+        <div class="setting-desc" id="updNote" style="display:none;margin-top:8px;"></div>
+        <pre class="log-box" id="updLog" style="display:none;max-height:160px;overflow-y:auto;white-space:pre-wrap;margin-top:8px;"></pre>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+          <button type="button" class="btn-chip primary" id="updInstallBtn" style="display:none;"></button>
+          <button type="button" class="btn-chip" id="updCheckBtn" data-i18n="upd.check">Check for update</button>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-title" data-i18n="settings.langCard">Language</div>
         <div class="setting-desc" data-i18n="settings.lang.desc">Follow the system language, or pick one manually.</div>
@@ -1105,6 +1133,37 @@
       "rec.installing": "Downloading and installing...",
       "rec.done": "Installed. Close and reopen the manager, then pull down on the Modules page to refresh",
       "rec.failed": "Could not install ({why}); nothing was changed. You can still get it from the GitHub releases page",
+      "upd.title": "Updates",
+      "upd.desc": "Checks GitHub only when you press the button. Pick a channel from the dropdown: Release (default, full releases only), Pre-release, or Canary (the newest build of the main branch, may be broken).",
+      "upd.channel": "Channel",
+      "upd.avail": "available",
+      "upd.ch.release": "Release",
+      "upd.ch.pre": "Pre-release",
+      "upd.ch.canary": "Canary",
+      "upd.installed": "Installed version",
+      "upd.latest": "Latest on this channel",
+      "upd.noneShort": "None yet",
+      "upd.check": "Check for update",
+      "upd.checking": "Checking GitHub...",
+      "upd.checkFailed": "Could not check ({why})",
+      "upd.newer": "Update available: {tag}",
+      "upd.unknown": "Latest is {tag} (version format not comparable)",
+      "upd.none.canary": "No canary build published yet",
+      "upd.none.pre": "No pre-release or release found yet",
+      "upd.none.release": "No full release found yet",
+      "upd.current.canary": "You are on the latest canary build",
+      "upd.current.pre": "You are on the latest pre-release",
+      "upd.current.release": "You are on the latest full release",
+      "upd.warn.canary": "Canary is built from every change on the main branch and may be broken. Use it only to test.",
+      "upd.warn.pre": "Pre-releases are tested less than full releases.",
+      "upd.update": "Update to {tag}",
+      "upd.open": "Open release page",
+      "upd.working": "Updating, please wait...",
+      "upd.downloading": "Downloading {tag}...",
+      "upd.installing": "Installing...",
+      "upd.failed": "Update failed ({why})",
+      "upd.done": "Updated to {tag}",
+      "upd.reload": "Updated to {tag}. Reload the WebUI to use the new version. If a reboot banner appears, the native code changed and a reboot is needed. If the manager still shows the old version, close and reopen it.",
       "card.conflicts": "Possible Conflicts",
       "conflict.intro": "These modules also touch the manufacturer props. If a detector still flags a mismatch, try disabling them one by one.",
       "conflict.mismatch": "is {value} but should be {mfr}.",
@@ -1286,6 +1345,37 @@
       "rec.installing": "正在下载并安装……",
       "rec.done": "已安装。请关闭并重新打开管理器，然后在模块页下拉刷新",
       "rec.failed": "无法安装（{why}），未更改任何内容。你仍可从 GitHub 发布页获取",
+      "upd.title": "更新",
+      "upd.desc": "仅在你点击按钮时才会查询 GitHub。选择通道：正式版（默认，只含正式版本）、预发布，或 Canary（main 分支的最新构建，可能有问题）。",
+      "upd.channel": "通道",
+      "upd.avail": "有更新",
+      "upd.ch.release": "正式版",
+      "upd.ch.pre": "预发布",
+      "upd.ch.canary": "Canary",
+      "upd.installed": "已安装版本",
+      "upd.latest": "该通道最新版本",
+      "upd.noneShort": "暂无",
+      "upd.check": "检查更新",
+      "upd.checking": "正在查询 GitHub…",
+      "upd.checkFailed": "无法检查（{why}）",
+      "upd.newer": "有可用更新：{tag}",
+      "upd.unknown": "最新版本为 {tag}（版本格式无法比较）",
+      "upd.none.canary": "暂无 Canary 构建",
+      "upd.none.pre": "暂无预发布或正式版本",
+      "upd.none.release": "暂无正式版本",
+      "upd.current.canary": "已是最新 Canary 构建",
+      "upd.current.pre": "已是最新预发布",
+      "upd.current.release": "已是最新正式版本",
+      "upd.warn.canary": "Canary 由 main 分支的每次改动构建，可能有问题，仅用于测试。",
+      "upd.warn.pre": "预发布版本的测试不如正式版本充分。",
+      "upd.update": "更新到 {tag}",
+      "upd.open": "打开发布页",
+      "upd.working": "正在更新，请稍候…",
+      "upd.downloading": "正在下载 {tag}…",
+      "upd.installing": "正在安装…",
+      "upd.failed": "更新失败（{why}）",
+      "upd.done": "已更新到 {tag}",
+      "upd.reload": "已更新到 {tag}。请重新加载 WebUI 以使用新版本。如果出现重启提示，说明原生代码已更改，需要重启。如果管理器仍显示旧版本，请关闭后重新打开。",
       "card.conflicts": "可能的冲突",
       "conflict.intro": "以下模块也会修改厂商属性。如果检测器仍报告不一致，请逐个禁用排查。",
       "conflict.mismatch": "当前为 {value}，但应为 {mfr}。",
@@ -1461,6 +1551,7 @@
     for (var j = 0; j < ph.length; j++) {
       ph[j].setAttribute("placeholder", t(ph[j].getAttribute("data-i18n-placeholder")));
     }
+    renderUpdate();
   }
 
   function renderLangPicker() {
@@ -2091,6 +2182,196 @@
     });
   }
 
+  // ---- Updates (Settings). Three channels, all looked up in one press (two GitHub requests, no login):
+  //   release  newest full release        pre  newest release or pre-release (never the rolling canary)
+  //   canary   the rolling CI build that the workflow keeps under the release tag "canary"
+  // The zip is downloaded and installed by post-fs-data.sh --self-update (this repository's releases only).
+  var UPD_KEY = "rkp_mfr_auto_upd_channel";
+  var UPD_CHANNELS = ["release", "pre", "canary"];
+  var UPD_API = "https://api.github.com/repos/Najip/RKP-Mfr-Auto-Match/releases";
+  var UPD_DL = "https://github.com/Najip/RKP-Mfr-Auto-Match/releases/download/";
+  var updInstalled = { version: "", code: 0 };
+  var updLatest = null;
+  var updBusy = false;
+
+  // Version helpers (the same rules as the OMK addon's version.js).
+  function vParse(v) {
+    var m = /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/.exec(String(v == null ? "" : v).trim());
+    return m ? { n: [+m[1], +m[2], +(m[3] || 0)], pre: m[4] || "" } : null;
+  }
+  function vCmpPre(a, b) {
+    var x = a.split("."), y = b.split(".");
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      if (x[i] === undefined) return -1;
+      if (y[i] === undefined) return 1;
+      var xn = /^\d+$/.test(x[i]), yn = /^\d+$/.test(y[i]);
+      if (xn && yn) { if (+x[i] !== +y[i]) return +x[i] < +y[i] ? -1 : 1; }
+      else if (xn !== yn) return xn ? -1 : 1;
+      else if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+    }
+    return 0;
+  }
+  function vCmp(a, b) {
+    for (var i = 0; i < 3; i++) if (a.n[i] !== b.n[i]) return a.n[i] < b.n[i] ? -1 : 1;
+    if (a.pre === b.pre) return 0;
+    if (!a.pre) return 1;
+    if (!b.pre) return -1;
+    return vCmpPre(a.pre, b.pre);
+  }
+  function relIsCanary(rel) {
+    var tag = String((rel && rel.tag_name) || "");
+    return tag === "canary" || /-canary-/.test(tag);
+  }
+  function pickRelease(list, fullOnly) {
+    var best = null, bestV = null, first = null;
+    for (var i = 0; i < (list || []).length; i++) {
+      var rel = list[i];
+      if (!rel || rel.draft || relIsCanary(rel)) continue;
+      if (fullOnly && (rel.prerelease || /-/.test(String(rel.tag_name || "")))) continue;
+      if (!first) first = rel;
+      var v = vParse(rel.tag_name);
+      if (v && (!bestV || vCmp(v, bestV) > 0)) { best = rel; bestV = v; }
+    }
+    return best || first;
+  }
+  function zipUrlOf(rel) {
+    var a = (rel && rel.assets) || [];
+    for (var i = 0; i < a.length; i++) {
+      var u = String(a[i].browser_download_url || "");
+      if (/\.zip$/i.test(a[i].name || "") && u.indexOf(UPD_DL) === 0) return u;
+    }
+    return "";
+  }
+  // canary: rkp-mfr-auto-canary-<vX.Y.Z>-<sha>.zip, "versionCode: N" in the notes. module.prop then says vX.Y.Z-canary-<sha>.
+  function canaryOf(rel) {
+    if (!rel || rel.draft) return null;
+    var a = rel.assets || [];
+    for (var i = 0; i < a.length; i++) {
+      var mm = /^rkp-mfr-auto-canary-(v\d+\.\d+\.\d+)-([0-9a-f]{7,40})\.zip$/.exec(String(a[i].name || ""));
+      if (mm) {
+        var c = /^versionCode:\s*(\d+)\s*$/m.exec(String(rel.body || ""));
+        var u = String(a[i].browser_download_url || "");
+        return { tag: mm[1] + "-canary-" + mm[2], code: c ? +c[1] : 0, zip: u.indexOf(UPD_DL) === 0 ? u : "", url: rel.html_url || (REPO_URL + "/releases/tag/canary") };
+      }
+    }
+    return null;
+  }
+  function updChannel() {
+    var c = "release";
+    try { c = localStorage.getItem(UPD_KEY) || "release"; } catch (e) {}
+    return UPD_CHANNELS.indexOf(c) >= 0 ? c : "release";
+  }
+  function updShow(id, text) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text || "";
+    el.style.display = text ? "block" : "none";
+  }
+  function renderUpdate() {
+    var ch = updChannel();
+    var sel = document.getElementById("updChannelSel");
+    sel.value = ch;
+    for (var i = 0; i < sel.options.length; i++) {
+      var c = sel.options[i].value;
+      sel.options[i].textContent = t("upd.ch." + c) + (updLatest && updLatest[c] && updLatest[c].newer ? " \u2022 " + t("upd.avail") : "");
+    }
+    document.getElementById("updInstalled").textContent = updInstalled.version || "?";
+    var sl = updLatest && updLatest[ch];
+    document.getElementById("updLatest").textContent = !updLatest ? "-" : (sl && sl.tag) ? sl.tag : t("upd.noneShort");
+    updShow("updWarn", ch === "release" ? "" : t("upd.warn." + ch));
+    var ib = document.getElementById("updInstallBtn");
+    if (sl && sl.newer && sl.zip) {
+      ib.style.display = "";
+      ib.disabled = updBusy;
+      ib.textContent = t("upd.update", { tag: sl.tag });
+    } else if (sl && sl.newer) {
+      ib.style.display = "";
+      ib.disabled = false;
+      ib.textContent = t("upd.open");
+    } else {
+      ib.style.display = "none";
+    }
+    document.getElementById("updCheckBtn").disabled = updBusy;
+  }
+  function loadInstalledVersion() {
+    return ksuExec('sed -n "s/^version=//p;s/^versionCode=/code=/p" /data/adb/modules/rkp_mfr_auto/module.prop').then(function (res) {
+      var out = String(res.stdout || "").replace(/\r/g, "").split("\n");
+      for (var i = 0; i < out.length; i++) {
+        if (out[i].indexOf("code=") === 0) updInstalled.code = parseInt(out[i].slice(5), 10) || 0;
+        else if (out[i]) updInstalled.version = updInstalled.version || out[i].trim();
+      }
+      renderUpdate();
+    });
+  }
+  function ghGet(url) {
+    return fetch(url, { headers: { Accept: "application/vnd.github+json" } }).then(function (r) {
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    });
+  }
+  function checkUpdate() {
+    if (updBusy) return;
+    updBusy = true; renderUpdate();
+    showToast(t("upd.checking"));
+    var list = null;
+    ghGet(UPD_API + "?per_page=30").then(function (l) {
+      list = l;
+      return ghGet(UPD_API + "/tags/canary").catch(function () { return null; });
+    }).then(function (cj) {
+      function mk(rel) {
+        if (!rel) return { none: true };
+        var a = vParse(updInstalled.version), b = vParse(rel.tag_name);
+        var cmp = a && b ? vCmp(a, b) : null;
+        return { tag: String(rel.tag_name), url: rel.html_url || (REPO_URL + "/releases"), zip: zipUrlOf(rel), newer: cmp !== null && cmp < 0, comparable: cmp !== null };
+      }
+      var canary = { none: true };
+      var ci = canaryOf(cj);
+      if (ci) {
+        var known = updInstalled.code > 0 && ci.code > 0;
+        canary = { tag: ci.tag, url: ci.url, zip: ci.zip, newer: known ? updInstalled.code < ci.code : ci.tag !== updInstalled.version, comparable: known };
+      }
+      updLatest = { release: mk(pickRelease(list, true)), pre: mk(pickRelease(list, false)), canary: canary };
+      updBusy = false; renderUpdate();
+      var sl = updLatest[updChannel()];
+      if (sl.none) showToast(t("upd.none." + updChannel()));
+      else showToast(sl.newer ? t("upd.newer", { tag: sl.tag }) : sl.comparable ? t("upd.current." + updChannel()) : t("upd.unknown", { tag: sl.tag }));
+    }).catch(function (e) {
+      updBusy = false; renderUpdate();
+      showToast(t("upd.checkFailed", { why: (e && e.message) || "?" }));
+    });
+  }
+  function updResult(out) {
+    var m = /UPD_RESULT=(\S+)/.exec(String(out || ""));
+    return m ? m[1] : "";
+  }
+  function installUpdate() {
+    var sl = updLatest && updLatest[updChannel()];
+    if (!sl || !sl.newer) return;
+    if (!sl.zip) { openExternalUrl(sl.url); return; }
+    if (updBusy) return;
+    updBusy = true; renderUpdate();
+    updShow("updNote", t("upd.working")); updShow("updLog", "");
+    showToast(t("upd.downloading", { tag: sl.tag }));
+    var url = String(sl.zip).replace(/'/g, "");
+    ksuExec(runScriptCmd("--self-update fetch '" + url + "'")).then(function (res) {
+      var r = updResult(res.stdout);
+      if (r !== "ok") { updBusy = false; renderUpdate(); updShow("updNote", ""); showToast(t("upd.failed", { why: r || res.stderr || "?" })); return null; }
+      showToast(t("upd.installing"));
+      return ksuExec(runScriptCmd("--self-update install") + "; echo; tail -n 14 /data/adb/rkp_mfr_auto.update.log 2>/dev/null").then(function (r2) {
+        var rr = updResult(r2.stdout);
+        var log = String(r2.stdout || "").replace(/UPD_RESULT=\S+\s*/, "").trim();
+        updBusy = false; renderUpdate();
+        updShow("updLog", log);
+        if (rr !== "ok") { updShow("updNote", ""); showToast(t("upd.failed", { why: rr || r2.stderr || "?" })); return; }
+        updShow("updNote", t("upd.reload", { tag: sl.tag }));
+        showToast(t("upd.done", { tag: sl.tag }));
+        updLatest = null;
+        loadInstalledVersion();
+        loadStatus();
+      });
+    });
+  }
+
   // Recommended pair: the OMK WebUI addon. Green when installed, yellow when not.
   function loadRecommended() {
     var cmd = 'L=/data/adb/modules/omk_control; P=/data/adb/modules_update/omk_control; ' +
@@ -2314,6 +2595,12 @@
     return exportLog("--export-log", "toast.exportedPrivate");
   });
 
+  document.getElementById("updChannelSel").addEventListener("change", function () {
+    try { localStorage.setItem(UPD_KEY, this.value); } catch (e2) {}
+    renderUpdate();
+  });
+  document.getElementById("updCheckBtn").addEventListener("click", checkUpdate);
+  document.getElementById("updInstallBtn").addEventListener("click", installUpdate);
   var addonBusy = false;
   document.getElementById("recOmkUiInstall").addEventListener("click", function () {
     if (addonBusy) return;
@@ -2468,6 +2755,7 @@
     loadStatus();
     loadStrongbox();
     loadListMode();
+    loadInstalledVersion();
     refineLangFromSystem();
   })();
 })();

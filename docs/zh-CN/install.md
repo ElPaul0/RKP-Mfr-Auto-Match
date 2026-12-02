@@ -9,6 +9,20 @@
 - 更换密钥库或切换密钥库模块后，也可以在 WebUI 中点击 **立即应用**。
 - 卸载模块时会执行 `uninstall.sh`，删除 `/data/adb/rkp_mfr_auto.*` 和私有导出目录。属性会在下次重启后恢复原始值。
 
+## 更新与 Canary
+
+WebUI 的 **设置 > 更新** 仅在你点击 **检查更新** 时才会查询 GitHub，然后用你的模块管理器（KernelSU、APatch 或 Magisk）安装。三个通道：
+
+| 通道 | 跟随内容 |
+| --- | --- |
+| 正式版（默认） | 最新的正式版本。 |
+| 预发布 | 最新的发布版或预发布版（`vX.Y.Z-pre.N`），不含 Canary。 |
+| Canary | `main` 分支的滚动 CI 构建，可能有问题，仅用于测试。 |
+
+Canary 是名为 `canary` 的预发布，CI 在每次推送到 `main` 时都会删除并重新创建，所以它的日期就是最近一次构建的时间。它只含一个 zip：`rkp-mfr-auto-canary-<版本>-<提交>.zip`，说明里带有 `versionCode`，WebUI 据此判断 Canary 是否比已安装的更新。你也可以手动刷入该 zip。
+
+下载只接受本仓库发布页的文件，并在安装前确认它是本模块（`id=rkp_mfr_auto`）；任何一步失败都不会更改任何内容。安装器输出保存在 `/data/adb/rkp_mfr_auto.update.log`。上面的常规规则仍然适用：仅 WebUI / 脚本的更新立即生效（重新加载 WebUI），Zygisk 代码有变化则需要重启。
+
 检查检测结果：
 ```sh
 su -c cat /data/adb/modules/rkp_mfr_auto/last.log

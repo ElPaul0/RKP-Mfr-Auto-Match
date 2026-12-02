@@ -42,6 +42,7 @@ Easiest first. Details in [docs/roadmap.md](docs/roadmap.md).
 - [x] Zygisk per-app restore, Pixel Camera detection, editable whitelist
 - [x] Debug log export (private, root-only copy) and a pre-filled bug report button
 - [x] Hot-install and KernelSU / Next update support
+- [x] In-WebUI updater with Release / Pre-release / Canary channels (rolling canary build from CI)
 - [x] Oh My Keymint / TrickyStore / TrickyStore OSS / TEESimulator / TEESimulator-RS detection and keybox discovery
 - [x] English + Simplified Chinese WebUI that follows the system language
 - [x] Report issue button with prefilled fields

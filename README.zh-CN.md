@@ -42,6 +42,7 @@
 - [x] Zygisk 按应用恢复、Pixel 相机检测、可编辑白名单
 - [x] 调试日志导出（仅 root 可读的私有副本）和预填的问题反馈按钮
 - [x] 热安装以及 KernelSU / Next 更新支持
+- [x] WebUI 内置更新器，含正式版 / 预发布 / Canary 通道（CI 滚动 Canary 构建）
 - [x] Oh My Keymint / TrickyStore / TrickyStore OSS / TEESimulator / TEESimulator-RS 检测与密钥库发现
 - [x] 跟随系统语言的英文 + 简体中文 WebUI
 - [x] 带预填字段的问题报告按钮
