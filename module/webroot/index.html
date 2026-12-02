@@ -200,6 +200,8 @@
       opacity: 0.75;
     }
 
+    .btn-chip.locked { opacity: 0.45; }
+
     .btn-chip:disabled {
       opacity: 0.45;
       cursor: not-allowed;
@@ -945,6 +947,14 @@
             </div>
           </div>
           <div class="log-box" id="debugLogBox" style="max-height:220px;overflow-y:auto;white-space:pre-wrap;" data-i18n="log.empty">Debug log is empty.</div>
+          <div id="devBox" style="display:none;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+            <div class="setting-title" data-i18n="dev.title">Developer option</div>
+            <div class="setting-desc" data-i18n="dev.desc">Save log to Download writes one text file to your Download folder. Share it to get help.</div>
+            <div class="setting-desc" id="devHint" style="margin-top:6px;" data-i18n="dev.needLog">Turn on the debug log above first.</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+              <button type="button" class="btn-chip primary locked" id="devSaveBtn" aria-disabled="true" data-i18n="dev.save">Save log to Download</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1061,6 +1071,16 @@
 (function () {
   "use strict";
 
+  // Timings of this WebUI session and the last script errors, for the hidden "Save log to Download" (developer option).
+  var perf = [];
+  function perfMark(name, ms) { perf.push([name, Math.round(ms)]); }
+  function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function timed(name, p) { var t0 = now(); return Promise.resolve(p).then(function (v) { perfMark(name, now() - t0); return v; }); }
+  var jsErrors = [];
+  function noteErr(s) { jsErrors.push(new Date().toISOString().slice(11, 19) + " " + s); if (jsErrors.length > 30) jsErrors.shift(); }
+  window.addEventListener("error", function (e) { noteErr((e && e.message) + " @" + (e && e.filename ? String(e.filename).split("/").pop() : "") + ":" + (e && e.lineno)); });
+  window.addEventListener("unhandledrejection", function (e) { noteErr("promise: " + String((e && e.reason && (e.reason.message || e.reason)) || "?")); });
+
   var SCRIPT_PATH = "/data/adb/modules/rkp_mfr_auto/post-fs-data.sh";
   var CONF_PATH = "/data/adb/rkp_mfr_auto.conf";
   var EXCLUDE_PATH = "/data/adb/rkp_mfr_auto.exclude";
@@ -1135,6 +1155,15 @@
       "rec.installing": "Downloading and installing...",
       "rec.done": "Installed. Close and reopen the manager, then pull down on the Modules page to refresh",
       "rec.failed": "Could not install ({why}); nothing was changed. You can still get it from the GitHub releases page",
+      "dev.on": "Developer option enabled: Save log to Download is in Settings > Debug Logging",
+      "dev.already": "Developer option already enabled",
+      "dev.title": "Developer option",
+      "dev.desc": "Save log to Download writes one text file to your Download folder: timings of opening this WebUI and of each check, the full diagnostic log (status, props, keystore modules, Zygisk, installed modules, conflicts, debug log), the last boot log, the updater output, and what the phone still has from before the debug log was on (filtered logcat since boot, processes). Never keybox contents. Share the file to get help.",
+      "dev.needLog": "Turn on the debug log above first. No reboot needed: the saved file also takes what the phone still has from before (filtered logcat since boot, processes, current state).",
+      "dev.save": "Save log to Download",
+      "dev.measuring": "Measuring and saving, a few seconds...",
+      "dev.saved": "Saved: {file}",
+      "dev.failed": "Could not save the log ({why})",
       "upd.title": "Updates",
       "upd.desc": "Checks GitHub only when you press the button. Pick a channel from the dropdown: Release (default, full releases only), Pre-release, or Canary (the newest build of the main branch, may be broken).",
       "upd.channel": "Channel",
@@ -1351,6 +1380,15 @@
       "rec.installing": "正在下载并安装……",
       "rec.done": "已安装。请关闭并重新打开管理器，然后在模块页下拉刷新",
       "rec.failed": "无法安装（{why}），未更改任何内容。你仍可从 GitHub 发布页获取",
+      "dev.on": "开发者选项已开启：“保存日志到 Download”位于 设置 > 调试日志",
+      "dev.already": "开发者选项已开启",
+      "dev.title": "开发者选项",
+      "dev.desc": "“保存日志到 Download”会在下载文件夹写入一个文本文件：打开本 WebUI 和各项检查的耗时、完整诊断日志（状态、属性、密钥库模块、Zygisk、已安装模块、冲突、调试日志）、上次开机日志、更新器输出，以及开启调试日志之前手机上仍保留的信息（开机以来过滤后的 logcat、进程）。不含 keybox 内容。分享此文件即可获得帮助。",
+      "dev.needLog": "请先开启上面的调试日志。无需重启：保存的文件还会包含手机上仍保留的此前信息（开机以来过滤后的 logcat、进程、当前状态）。",
+      "dev.save": "保存日志到 Download",
+      "dev.measuring": "正在测量并保存，需要几秒钟…",
+      "dev.saved": "已保存：{file}",
+      "dev.failed": "无法保存日志（{why}）",
       "upd.title": "更新",
       "upd.desc": "仅在你点击按钮时才会查询 GitHub。选择通道：正式版（默认，只含正式版本）、预发布，或 Canary（main 分支的最新构建，可能有问题）。",
       "upd.channel": "通道",
@@ -1917,6 +1955,7 @@
     if (!dbgOn && reportBox) reportBox.style.display = "none";
     var needReboot = installerPendingReboot || (dbgOn && !bootDebugLog);
     document.getElementById("rebootBanner").classList.toggle("show", needReboot);
+    syncDevUi();
     return needReboot;
   }
 
@@ -2403,6 +2442,72 @@
     var m = new RegExp("^" + prefix + "_DETAIL=(.*)$", "m").exec(String(out || ""));
     return m ? res + ": " + m[1].slice(0, 160) : res;
   }
+  // ---- Developer option (hidden), as in bindhosts: tap the status banner on Home 5 times within 2 seconds.
+  // Not saved: it lasts until the WebUI is closed, and it is on by itself while the debug log switch is on.
+  // It shows "Save log to Download" in Settings > Debug Logging, greyed out until the debug log is on.
+  var devUnlocked = false, devTaps = 0, devTimer = null, devBusy = false;
+  function syncDevUi() {
+    var on = !!document.getElementById("debugLogToggle").checked;
+    document.getElementById("devBox").style.display = (devUnlocked || on) ? "block" : "none";
+    var b = document.getElementById("devSaveBtn");
+    b.classList.toggle("locked", !on || devBusy);
+    b.setAttribute("aria-disabled", on ? "false" : "true");
+    document.getElementById("devHint").style.display = on ? "none" : "block";
+  }
+  function devTap() {
+    devTaps += 1;
+    clearTimeout(devTimer);
+    devTimer = setTimeout(function () { devTaps = 0; }, 2000);
+    if (devTaps < 5) return;
+    devTaps = 0;
+    if (devUnlocked) { showToast(t("dev.already")); return; }
+    devUnlocked = true;
+    syncDevUi();
+    showToast(t("dev.on"));
+  }
+  function measure(cmd) {
+    var t0 = now();
+    return ksuExec(cmd).then(function (r) { return [Math.round(now() - t0), r.errno === 0]; });
+  }
+  function saveDevLog() {
+    if (!document.getElementById("debugLogToggle").checked) { showToast(t("dev.needLog")); return; }
+    if (devBusy) return;
+    devBusy = true; syncDevUi();
+    showToast(t("dev.measuring"));
+    var L = [];
+    L.push("=== RKP Manufacturer Auto-Match log (WebUI part) ===");
+    L.push("installed: " + (updInstalled.version || "?") + " (code " + (updInstalled.code || "?") + ")");
+    L.push("user agent: " + navigator.userAgent);
+    L.push("screen: " + window.innerWidth + "x" + window.innerHeight + " @" + (window.devicePixelRatio || 1) + "x, language " + (navigator.language || "?") + ", ui " + lang);
+    var k = typeof window.ksu !== "undefined" ? window.ksu : null;
+    L.push("bridge: exec=" + !!(k && k.exec) + " getPackagesInfo=" + !!(k && typeof k.getPackagesInfo === "function") + " exit=" + !!(k && typeof k.exit === "function"));
+    L.push("");
+    L.push("--- timings of this session (ms since the WebUI was opened, or duration) ---");
+    for (var i = 0; i < perf.length; i++) L.push("  " + perf[i][0] + ": " + perf[i][1]);
+    L.push("");
+    L.push("--- measured now, each in its own root shell (ms) ---");
+    var runs = [];
+    var steps = [["empty root shell", "true"], ["empty root shell", "true"], ["empty root shell", "true"],
+      ["--status", runScriptCmd("--status") + " >/dev/null"], ["--list-apps", runScriptCmd("--list-apps") + " >/dev/null"],
+      ["--dry-run", runScriptCmd("--dry-run") + " >/dev/null"]];
+    var chain = Promise.resolve();
+    steps.forEach(function (s) {
+      chain = chain.then(function () { return measure(s[1]).then(function (m) { runs.push("  " + s[0] + ": " + m[0] + (m[1] ? "" : " (failed)")); }); });
+    });
+    return chain.then(function () {
+      L = L.concat(runs);
+      L.push("");
+      L.push("--- WebUI script errors (last 30) ---");
+      L.push(jsErrors.length ? jsErrors.join("\n") : "  none");
+      var b64 = btoa(unescape(encodeURIComponent(L.join("\n"))));
+      return ksuExec(runScriptCmd("--save-log '" + b64 + "'"));
+    }).then(function (res) {
+      var m = /SAVE_FILE=(.*)/.exec(String(res.stdout || ""));
+      if (m) showToast(t("dev.saved", { file: m[1].trim().replace(/^\/(sdcard|storage\/emulated\/0)\//, "") }), 9000);
+      else showToast(t("dev.failed", { why: String(res.stderr || res.stdout || "?").trim().slice(0, 80) }), 9000);
+    }).then(function () { devBusy = false; syncDevUi(); }, function () { devBusy = false; syncDevUi(); });
+  }
+
   function updResult(out) {
     var m = /UPD_RESULT=(\S+)/.exec(String(out || ""));
     return m ? m[1] : "";
@@ -2668,6 +2773,8 @@
     renderUpdate();
   });
   document.getElementById("updCheckBtn").addEventListener("click", checkUpdate);
+  document.getElementById("statusBanner").addEventListener("click", devTap);
+  document.getElementById("devSaveBtn").addEventListener("click", saveDevLog);
   document.getElementById("updCloseNowBtn").addEventListener("click", closeManager);
   document.getElementById("updCancelBtn").addEventListener("click", function () {
     stopClose();
@@ -2792,7 +2899,7 @@
     var cmd = 'sb=0; case "$(pm has-feature android.hardware.strongbox_keystore 2>/dev/null || cmd package has-feature android.hardware.strongbox_keystore 2>/dev/null)" in *true*) sb=1;; esac; ' +
       '[ "$sb" = 0 ] && ls /vendor/etc/permissions /system/etc/permissions /odm/etc/permissions 2>/dev/null | grep -qi strongbox && sb=1; ' +
       'ack=0; [ -f "' + SB_ACK_FILE + '" ] && ack=1; echo "SB=$sb ACK=$ack"';
-    ksuExec(cmd).then(function (res) {
+    return ksuExec(cmd).then(function (res) {
       var has = /SB=1/.test(res.stdout), acked = /ACK=1/.test(res.stdout);
       document.getElementById("sbSettings").style.display = has ? "block" : "none";
       document.getElementById("sbHome").style.display = has && !acked ? "block" : "none";
@@ -2826,10 +2933,10 @@
     var healthSummaryEl = document.getElementById("healthSummary");
     if (healthSummaryEl) healthSummaryEl.textContent = t("health.checking");
 
-    loadStatus();
-    loadStrongbox();
-    loadListMode();
-    loadInstalledVersion();
+    perfMark("WebUI script started", now());
+    var statusP = timed("status (post-fs-data.sh --status)", loadStatus());
+    Promise.all([statusP, timed("StrongBox check", loadStrongbox()), timed("app list mode", loadListMode()), timed("installed version", loadInstalledVersion())])
+      .then(function () { perfMark("everything loaded", now()); });
     refineLangFromSystem();
   })();
 })();

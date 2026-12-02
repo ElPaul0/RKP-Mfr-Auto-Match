@@ -1298,6 +1298,57 @@ dl_get() {  # url out [accept]: 0 when the file arrived and is not empty
   rm -f "$2"; [ -n "$DL_ERR" ] || DL_ERR="no downloader"; return 1
 }
 
+# --save-log <base64>: the hidden "Save log to Download" (WebUI developer option). One text file in Download with the
+# WebUI's own part (timings, errors; passed in as base64), the full diagnostic log, the updater output, the downloaders,
+# and what the phone still has from before the debug log was on (filtered logcat since boot, processes), so no reboot is
+# needed. Never keybox contents. Prints SAVE_FILE=<path>.
+if [ "$1" = "--save-log" ]; then
+  SL_DIR="${RKP_TEST_DOWNLOAD:-/sdcard/Download}"
+  [ -d "$SL_DIR" ] || SL_DIR="/storage/emulated/0/Download"
+  mkdir -p "$SL_DIR" 2>/dev/null
+  SL_FILE="$SL_DIR/rkp-mfr-auto-log-$(date '+%Y%m%d-%H%M%S' 2>/dev/null || echo latest).txt"
+  {
+    [ -n "$2" ] && printf '%s' "$2" | base64 -d 2>/dev/null
+    echo ""
+    echo ""
+    emit_diag_log
+    echo ""
+    echo "=== Debug switch ==="
+    echo "DEBUG_LOG=$DEBUG_LOG (in $CONF), active since boot: $([ -f "$DEBUG_LOG_FILE" ] && echo "log file present" || echo "no log file"); boot completed: $(getprop sys.boot_completed 2>/dev/null), uptime: $(cut -d' ' -f1 /proc/uptime 2>/dev/null)s"
+    echo ""
+    echo "=== Last boot log ($LOG) ==="
+    if [ -f "$LOG" ]; then cat "$LOG"; else echo "(none)"; fi
+    echo ""
+    echo "=== Updater output (/data/adb/rkp_mfr_auto.update.log) ==="
+    if [ -s /data/adb/rkp_mfr_auto.update.log ]; then cat /data/adb/rkp_mfr_auto.update.log; else echo "(none)"; fi
+    echo ""
+    echo "=== Downloaders (first one is tried first) ==="
+    dl_tools | tr '\n' ' '; echo ""
+    echo "app_process: $(ls -l /system/bin/app_process 2>/dev/null | sed 's/.* -> //'), dl.jar: $(ls -l "$DL_JAR" 2>/dev/null | awk '{print $5" bytes"}')"
+    echo ""
+    echo "=== Processes (zygisk, keystore) ==="
+    ps -A -o PID,PPID,USER,NAME 2>/dev/null | grep -iE 'zygisk|zn-daemon|keystore|keymint|omk|teesim|tricky' | grep -v grep
+    echo ""
+    echo "=== Module folder ==="
+    ls -la "$MODDIR" "$MODDIR/zygisk" 2>/dev/null
+    ls -la /data/adb/modules_update/rkp_mfr_auto 2>/dev/null && echo "(an update is staged)"
+    echo ""
+    echo "=== logcat since boot, filtered (this module, Zygisk, keystore, root manager), last 400 lines ==="
+    if [ -n "$RKP_TEST_LOGCAT" ]; then cat "$RKP_TEST_LOGCAT"; else logcat -d -b main,system,crash -v threadtime 2>/dev/null; fi \
+      | grep -iE 'rkp|mfr_auto|zygisk|keystore|keymint|attest|ksud|kernelsu|apatch|magisk|teesim|trickystore|omk' | tail -n 400
+    echo ""
+    echo "=== end ==="
+  } > "$SL_FILE" 2>/dev/null
+  if [ -s "$SL_FILE" ]; then
+    chmod 0644 "$SL_FILE" 2>/dev/null
+    am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$SL_FILE" >/dev/null 2>&1
+    echo "SAVE_FILE=$SL_FILE"
+  else
+    rm -f "$SL_FILE" 2>/dev/null; echo "SAVE_RESULT=failed"
+  fi
+  exit 0
+fi
+
 # Install the recommended WebUI addon (Najip/OhMyKeymint-webui-addon): download its latest release from GitHub (that
 # repository only), check that the zip is that module, then run the manager's own installer. Nothing is changed if any
 # step fails. Prints ADDON_RESULT=ok|<reason>.
