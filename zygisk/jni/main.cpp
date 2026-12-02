@@ -18,6 +18,7 @@ constexpr const char *kMfrPath = "/data/adb/rkp_mfr_auto.mfr";
 constexpr const char *kRealMfrPath = "/data/adb/rkp_mfr_auto.real_mfr";
 constexpr const char *kConfPath = "/data/adb/rkp_mfr_auto.conf";
 constexpr const char *kExcludePath = "/data/adb/rkp_mfr_auto.exclude";
+constexpr const char *kModePath = "/data/adb/rkp_mfr_auto.mode";
 constexpr const char *kCamAutoPath = "/data/adb/rkp_mfr_auto.cam_auto";
 constexpr const char *kDebugLogPath = "/data/adb/rkp_mfr_auto.log";
 constexpr off_t kMaxLogBytes = 256 * 1024;
@@ -167,9 +168,18 @@ static bool is_camera_package(const char *proc_name) {
     return file_has_package(kCamAutoPath, proc_name);
 }
 
+static bool read_single_line(const char *path, char *out, size_t out_sz);
+
 static bool is_user_whitelisted(const char *proc_name) {
     if (!proc_name || proc_name[0] == '\0') return false;
     return file_has_package(kExcludePath, proc_name);
+}
+
+// App list mode (WebUI Apps tab): "white" (default, also when the file is missing or unreadable) = the listed apps keep
+// their real manufacturer; "black" = every app keeps it except the listed ones.
+static bool is_blacklist_mode() {
+    char mode[16] = {0};
+    return read_single_line(kModePath, mode, sizeof(mode)) && strcmp(mode, "black") == 0;
 }
 
 static bool is_detector_package(const char *proc_name) {
@@ -190,6 +200,15 @@ static bool read_single_line(const char *path, char *out, size_t out_sz) {
     }
     fclose(fp);
     return ok;
+}
+
+// Hardcoded in blacklist mode, so the list can never change what happens to them:
+// - Google's core packages keep the spoofed value (the same as in the default mode); a restored value would break them.
+// - Pixel Camera stays with its own fixer (is_camera_package, only filled on a real Pixel / Pixel based ROM). On any other
+//   device it is left alone as before, instead of being swept up by "every app except the listed ones".
+static bool is_hardcoded_package(const char *proc_name) {
+    return pkg_matches(proc_name, "com.google.android.gms") || pkg_matches(proc_name, "com.google.android.gsf") ||
+           pkg_matches(proc_name, "com.android.vending") || pkg_matches(proc_name, "com.google.android.GoogleCamera");
 }
 
 static void append_debug_log(const char *proc_name, const CompanionReply &reply, bool stock_global, bool is_cam, bool is_wl) {
@@ -246,8 +265,11 @@ static void companion_handler(int fd) {
     }
 
     bool is_cam = is_camera_package(proc_name);
-    bool is_wl = is_user_whitelisted(proc_name);
+    bool listed = is_user_whitelisted(proc_name);
     bool is_detector = is_detector_package(proc_name);
+    // is_wl = "this app gets its real manufacturer back". Whitelist mode: the listed apps. Blacklist mode: all apps
+    // except the listed ones, the detector apps, Pixel Camera and Google's core packages.
+    bool is_wl = is_blacklist_mode() ? (!listed && !is_detector && !is_cam && !is_hardcoded_package(proc_name)) : listed;
 
     if (stock_global) {
         // Stock global mode: ro.product.manufacturer stays stock globally so DenyList/banking

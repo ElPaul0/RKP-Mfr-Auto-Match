@@ -851,8 +851,13 @@
     <!-- APPS TAB -->
     <section id="tab-apps" class="tab-panel">
       <div class="card">
-        <div class="card-title" data-i18n="apps.cardTitle">App Whitelist (Excluded from Spoofing)</div>
-        <div class="setting-desc" style="margin-bottom: 10px;" data-i18n="apps.desc">
+        <div class="card-title" id="appsTitle" data-i18n="apps.cardTitle">App Whitelist (Excluded from Spoofing)</div>
+        <div class="theme-grid" id="modeGrid" role="group" aria-label="App list mode" style="margin-top:0;">
+          <button type="button" class="theme-opt active" data-mode-choice="white"><span data-i18n="apps.mode.white">Whitelist</span></button>
+          <button type="button" class="theme-opt" data-mode-choice="black"><span data-i18n="apps.mode.black">Blacklist</span></button>
+        </div>
+        <div class="setting-desc" id="modeDesc" style="margin:8px 0 12px;" data-i18n="apps.mode.descWhite">Whitelist (default): the apps you turn on keep their real manufacturer.</div>
+        <div class="setting-desc" style="margin-bottom: 10px;" id="appsDesc" data-i18n="apps.desc">
           Only installed apps are shown. Turn on an app to keep its real manufacturer (no spoofing). Changes apply on next app restart (no reboot required).
         </div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;">
@@ -869,7 +874,7 @@
         </div>
         <div class="sort-row">
           <select id="appSortKey" class="sort-select" aria-label="Sort apps">
-            <option value="whitelisted" data-i18n="apps.sort.whitelisted">Sort: Whitelisted</option>
+            <option value="whitelisted" id="sortListedOpt" data-i18n="apps.sort.whitelisted">Sort: Whitelisted</option>
             <option value="name" data-i18n="apps.sort.name">Sort: Name</option>
             <option value="install" data-i18n="apps.sort.install">Sort: Install time</option>
             <option value="used" data-i18n="apps.sort.used">Sort: Last used</option>
@@ -1008,6 +1013,7 @@
   var SCRIPT_PATH = "/data/adb/modules/rkp_mfr_auto/post-fs-data.sh";
   var CONF_PATH = "/data/adb/rkp_mfr_auto.conf";
   var EXCLUDE_PATH = "/data/adb/rkp_mfr_auto.exclude";
+  var MODE_PATH = "/data/adb/rkp_mfr_auto.mode";
   var DEBUG_LOG_PATH = "/data/adb/rkp_mfr_auto.log";
   var REPO_URL = "https://github.com/Najip/RKP-Mfr-Auto-Match";
   var USER_URL = "https://github.com/Najip";
@@ -1038,6 +1044,18 @@
       "btn.restartAppsCount": "Force Stop & Clear Cache ({n})",
       "apps.restartHint": "Change a whitelist toggle to enable.",
       "apps.sort.whitelisted": "Sort: Whitelisted",
+      "apps.sort.blacklisted": "Sort: Blacklisted",
+      "apps.mode.white": "Whitelist",
+      "apps.mode.black": "Blacklist",
+      "apps.mode.descWhite": "Whitelist (default): the apps you turn on keep their real manufacturer. Every other app sees the spoofed one.",
+      "apps.mode.descBlack": "Blacklist: every app keeps its real manufacturer, except the apps you turn on, which keep seeing the spoofed one. Detector apps and Google's core packages (Play services, Play Store, GSF) always see the spoofed one, and Pixel Camera stays with its own fixer.",
+      "apps.cardTitle.black": "App Blacklist (Kept Spoofed)",
+      "apps.desc.black": "Only installed apps are shown. Turn on an app to keep it spoofed; every other app gets its real manufacturer. Changes apply on next app restart (no reboot required).",
+      "apps.restartHint.black": "Change a blacklist toggle to enable.",
+      "apps.count.black": "{n} installed ({e} blacklisted)",
+      "toast.modeWhite": "Whitelist mode. Apps pick it up when they next start. No reboot required.",
+      "toast.modeBlack": "Blacklist mode. Apps pick it up when they next start. No reboot required.",
+      "toast.modeFailed": "Could not save the mode.",
       "apps.sort.name": "Sort: Name",
       "apps.sort.install": "Sort: Install time",
       "apps.sort.used": "Sort: Last used",
@@ -1190,6 +1208,18 @@
       "btn.restartAppsCount": "强制停止并清理缓存 ({n})",
       "apps.restartHint": "修改白名单开关后即可点击。",
       "apps.sort.whitelisted": "排序：白名单优先",
+      "apps.sort.blacklisted": "排序：黑名单优先",
+      "apps.mode.white": "白名单",
+      "apps.mode.black": "黑名单",
+      "apps.mode.descWhite": "白名单（默认）：开启的应用保留其真实厂商，其他应用看到伪装后的厂商。",
+      "apps.mode.descBlack": "黑名单：除了开启的应用（仍看到伪装后的厂商）以外，所有应用都保留其真实厂商。检测类应用和 Google 核心包（Play 服务、Play 商店、GSF）始终看到伪装后的厂商，Pixel Camera 仍由其专属修复处理。",
+      "apps.cardTitle.black": "应用黑名单（保持伪装）",
+      "apps.desc.black": "仅显示已安装的应用。开启某个应用即可让它保持伪装；其他所有应用都会得到真实厂商。更改在应用下次启动时生效（无需重启）。",
+      "apps.restartHint.black": "修改黑名单开关后即可点击。",
+      "apps.count.black": "已安装 {n} 个（黑名单 {e} 个）",
+      "toast.modeWhite": "白名单模式。应用下次启动时生效，无需重启设备。",
+      "toast.modeBlack": "黑名单模式。应用下次启动时生效，无需重启设备。",
+      "toast.modeFailed": "无法保存模式。",
       "apps.sort.name": "排序：名称",
       "apps.sort.install": "排序：安装时间",
       "apps.sort.used": "排序：最近使用",
@@ -1689,6 +1719,44 @@
     });
   }
 
+  // App list mode: "white" (default) = the listed apps keep their real manufacturer; "black" = every app keeps it
+  // except the listed ones. The file /data/adb/rkp_mfr_auto.mode holds "black" or "white"; missing = white.
+  var listMode = "white";
+  function setI18nKey(id, key) {
+    var el = document.getElementById(id);
+    if (el) el.setAttribute("data-i18n", key);
+  }
+  function renderAppsMode() {
+    var black = listMode === "black";
+    setI18nKey("appsTitle", black ? "apps.cardTitle.black" : "apps.cardTitle");
+    setI18nKey("appsDesc", black ? "apps.desc.black" : "apps.desc");
+    setI18nKey("modeDesc", black ? "apps.mode.descBlack" : "apps.mode.descWhite");
+    setI18nKey("restartAppsHint", black ? "apps.restartHint.black" : "apps.restartHint");
+    setI18nKey("sortListedOpt", black ? "apps.sort.blacklisted" : "apps.sort.whitelisted");
+    var btns = document.querySelectorAll("[data-mode-choice]");
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle("active", btns[i].getAttribute("data-mode-choice") === listMode);
+    }
+    applyI18n();
+    if (appsLoaded) renderWhitelist();
+  }
+  function loadListMode() {
+    return ksuExec('head -n 1 "' + MODE_PATH + '" 2>/dev/null').then(function (res) {
+      listMode = String(res.stdout || "").trim() === "black" ? "black" : "white";
+      renderAppsMode();
+    });
+  }
+  function setListMode(mode) {
+    if (mode !== "black") mode = "white";
+    if (mode === listMode) return Promise.resolve();
+    return ksuExec("printf '%s\\n' " + mode + ' > "' + MODE_PATH + '" && chmod 0644 "' + MODE_PATH + '" 2>/dev/null').then(function (res) {
+      if (res.errno !== 0) { showToast(t("toast.modeFailed")); return; }
+      listMode = mode;
+      renderAppsMode();
+      showToast(t(mode === "black" ? "toast.modeBlack" : "toast.modeWhite"));
+    });
+  }
+
   var baselineExcluded = {};
   var pendingRestartPkgs = {};
   var appSortKey = "whitelisted";
@@ -1775,7 +1843,7 @@
     for (var i = 0; i < installedApps.length; i++) {
       if (installedApps[i].excluded) excludedCount++;
     }
-    countEl.textContent = t("apps.count", { n: filtered.length, e: excludedCount });
+    countEl.textContent = t(listMode === "black" ? "apps.count.black" : "apps.count", { n: filtered.length, e: excludedCount });
 
     if (filtered.length === 0) {
       container.innerHTML = '<div class="setting-desc">' + escapeHtml(t("apps.noMatch")) + "</div>";
@@ -2140,6 +2208,12 @@
     applyTheme(btn.getAttribute("data-theme-choice"), true);
   });
 
+  document.getElementById("modeGrid").addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-mode-choice]");
+    if (!btn) return;
+    setListMode(btn.getAttribute("data-mode-choice"));
+  });
+
   document.getElementById("langGrid").addEventListener("click", function (e) {
     var btn = e.target.closest("[data-lang-choice]");
     if (!btn) return;
@@ -2200,6 +2274,7 @@
 
     loadStatus();
     loadStrongbox();
+    loadListMode();
     refineLangFromSystem();
   })();
 })();

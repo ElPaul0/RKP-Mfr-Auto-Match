@@ -41,6 +41,7 @@
 - **默认模式**：通过 `resetprop -n` 将 `ro.product.manufacturer` 设为 RKP 厂商；当 Oh My Keymint 未启用时，`ro.product.manufacturer_for_attestation` 也设为同一值，启用时则跟随 OMK 的 `config.toml`。这样检测器可在无 Zygisk 映射的情况下通过；我们的 Zygisk `.so` 会立即调用 `DLCLOSE_MODULE_LIBRARY`（普通应用 / 检测器中不残留任何 Zygisk 映射）。
 - **Pixel 相机**：仅当真实 Pixel 相机（`com.google.android.GoogleCamera`）安装在真正的 Google Pixel 或基于 Pixel 的 ROM 上时，才恢复原始厂商（`Build.MANUFACTURER` + native 属性），以避免崩溃。GCam 移植版和 OEM 相机不做处理。
 - **用户白名单应用**：在 WebUI **应用** 页开启的应用（保存在 `/data/adb/rkp_mfr_auto.exclude`）会通过隐蔽的 Java `Build.MANUFACTURER` 恢复，并立即调用 `DLCLOSE_MODULE_LIBRARY`，因此 `/proc/self/maps` 中不会残留常驻的 PLT hook 或 `.so` 映射。
+- **黑名单模式**（WebUI **应用** 页，默认是白名单）：应用列表顶部的开关会反转列表含义。黑名单模式下，除了你开启的应用（仍看到伪装后的厂商）以外，所有应用都会恢复其真实厂商。模式保存在 `/data/adb/rkp_mfr_auto.mode`。部分包是写死的，列表无法改变它们：检测器应用和 Google 核心包（Play 服务、Play 商店、GSF）始终看到伪装值，Pixel 相机仍由其专属修复处理。该模式需要更新后的 Zygisk 库，更新后请重启一次。
 - **检测器应用**：Duck Detector、Key Attestation、Momo 等已知检测器会在自身进程内拿到 keybox 厂商（`Build.MANUFACTURER` 和 `Build.MANUFACTURER_FOR_ATTESTATION`），随后立即卸载，因此即使全局认证 ID 属性跟随 OMK，它们的 RKP 厂商检查仍会看到一致的值。
 - 在 KSU / APatch / Magisk 模块页面更新描述，显示检测到的密钥库模块、Zygisk 后端和 RKP 状态。
 
@@ -73,7 +74,7 @@ su -c "/data/adb/ksu/bin/busybox sh /data/adb/modules/rkp_mfr_auto/post-fs-data.
 
 从 KSU / APatch 管理器打开模块 WebUI：
 - **首页**：显示 Zygisk 后端状态、检测到的密钥库模块、密钥库类型（如果不是 RKP 密钥库，会提示无需本模块）、检测到的 `map[3]` 厂商、已安装的检测器应用、**推荐模块**卡片（见下文）、应用修复时的 Pixel 相机提示、当前属性、启动日志，以及 **立即应用** 按钮。兼容性提示（多个密钥库模块、厂商冲突、TEESimulator 厂商覆盖、不安全的 `map[3]` 值）也会显示在这里；**可能的冲突** 卡片会列出其他会设置或提及厂商属性的已启用模块，并显示在本模块之后被修改过的属性。
-- **应用**：可编辑的免伪装应用白名单（支持搜索和系统应用开关；无需重启）。Pixel 相机单独处理，不会出现在这里。
+- **应用**：可编辑的免伪装应用白名单，也可切换为黑名单（除所选应用外的所有应用；默认是白名单）。支持搜索和系统应用开关；无需重启。Pixel 相机单独处理，不会出现在这里。
 - **设置**：
   - **调试日志**（默认关闭；无需重启），包含 **抓取快照**、**导出日志**（保存到 `/data/adb/rkp_mfr_auto_export/`，权限 0600，仅 root 可读）、**反馈问题**（打开预填的 GitHub 问题表单）、**刷新**、**复制** 和 **清除**。
   - **语言**（`跟随系统`、`简体中文`、`English`）——默认跟随系统语言，也可在设备上手动覆盖。

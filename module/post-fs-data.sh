@@ -5,6 +5,7 @@ CONF="/data/adb/rkp_mfr_auto.conf"
 MFR_FILE="/data/adb/rkp_mfr_auto.mfr"
 REAL_MFR_FILE="/data/adb/rkp_mfr_auto.real_mfr"
 EXCLUDE_FILE="/data/adb/rkp_mfr_auto.exclude"
+MODE_FILE="/data/adb/rkp_mfr_auto.mode"     # "black" = blacklist mode; anything else or missing = whitelist (default)
 CAM_AUTO_FILE="/data/adb/rkp_mfr_auto.cam_auto"
 REBOOT_FLAG="/data/adb/rkp_mfr_auto.reboot"
 DEBUG_LOG_FILE="/data/adb/rkp_mfr_auto.log"
@@ -1035,6 +1036,7 @@ emit_diag_log() {
     echo "=== Auto-Detected Cameras ($CAM_AUTO_FILE) ==="
     if [ -f "$CAM_AUTO_FILE" ]; then cat "$CAM_AUTO_FILE"; else echo "(none)"; fi
     echo ""
+    echo "=== App list mode ($MODE_FILE): $([ "$(head -n 1 "$MODE_FILE" 2>/dev/null)" = black ] && echo blacklist || echo whitelist) ==="
     echo "=== Custom Whitelist ($EXCLUDE_FILE) ==="
     if [ -f "$EXCLUDE_FILE" ]; then cat "$EXCLUDE_FILE"; else echo "(none)"; fi
     echo ""
@@ -1172,6 +1174,7 @@ if [ "$1" = "--issue-info" ]; then
     cat "$CAM_AUTO_FILE"
   fi
   if [ -s "$EXCLUDE_FILE" ]; then
+    echo "--- App list mode: $([ "$(head -n 1 "$MODE_FILE" 2>/dev/null)" = black ] && echo blacklist || echo whitelist) ---"
     echo "--- Custom Whitelist ---"
     cat "$EXCLUDE_FILE"
   fi
@@ -1309,6 +1312,8 @@ if [ "$1" = "--restart-apps" ]; then
     if [ -f "$EXCLUDE_FILE" ] && grep -qxF "$pkg" "$EXCLUDE_FILE" 2>/dev/null; then
       IS_WL=1
     fi
+    # blacklist mode: it is the other way round, an app that is not on the list is the one that gets its real value
+    if [ "$(head -n 1 "$MODE_FILE" 2>/dev/null)" = black ]; then IS_WL=$((1 - IS_WL)); fi
     if [ "$IS_WL" = "1" ] && [ -n "$AM_BIN" ]; then
       CAN_AUTO=0
       MIUI_OP=$(appops get "$pkg" 10008 2>/dev/null)
@@ -1519,6 +1524,7 @@ if [ "$1" = "--hot-apply" ]; then
   if [ -f "$EXCLUDE_FILE" ] && grep -qE '^[a-zA-Z0-9._-]+$' "$EXCLUDE_FILE" 2>/dev/null; then
     HAS_WL=1
   fi
+  [ "$(head -n 1 "$MODE_FILE" 2>/dev/null)" = black ] && HAS_WL=1
   CAM_CLEARED=0
   if [ "$IS_FIRST" = "0" ] && [ -s "$CAM_AUTO_FILE" ]; then
     AM_BIN=""
