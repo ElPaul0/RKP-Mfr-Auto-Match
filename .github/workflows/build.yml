@@ -130,6 +130,10 @@ jobs:
           echo "artifact_name=${ARTIFACT_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VER_CODE}" >> "$GITHUB_OUTPUT"
 
+      - name: Shell tests
+        run: |
+          for t in tests/*.test.sh; do sh "$t" || exit 1; done
+
       - name: Build Zygisk native libraries
         run: |
           NDK_BIN=""
@@ -164,7 +168,7 @@ jobs:
         run: |
           sed -i "s/^version=.*/version=${{ steps.meta.outputs.tag }}/" module/module.prop
           sed -i "s/^versionCode=.*/versionCode=${{ steps.meta.outputs.version_code }}/" module/module.prop
-          chmod 755 module/post-fs-data.sh module/service.sh module/uninstall.sh module/META-INF/com/google/android/update-binary
+          chmod 755 module/post-fs-data.sh module/service.sh module/uninstall.sh module/action.sh module/META-INF/com/google/android/update-binary
           (cd module && zip -r9 "../${{ steps.meta.outputs.zip_name }}" .)
           unzip -l "${{ steps.meta.outputs.zip_name }}"
 

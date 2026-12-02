@@ -4,6 +4,9 @@ ui_print "- Installing RKP Manufacturer Auto-Match (Zygisk)"
 
 set_perm "$MODPATH/post-fs-data.sh" 0 0 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
+set_perm "$MODPATH/action.sh" 0 0 0755
+# Any install brings the module up to date: drop the "update available" note on the module card.
+rm -f /data/adb/rkp_mfr_auto.update.note 2>/dev/null
 
 # Run a module script with the KernelSU BusyBox when it is available, so
 # install-time and boot-time behaviour match across root managers.
@@ -98,6 +101,7 @@ if [ "$CAN_HOT_INSTALL" = "1" ]; then
   cp -f "$MODPATH/post-fs-data.sh" "$LIVE_DIR/post-fs-data.sh"
   cp -f "$MODPATH/service.sh" "$LIVE_DIR/service.sh"
   [ -f "$MODPATH/uninstall.sh" ] && cp -f "$MODPATH/uninstall.sh" "$LIVE_DIR/uninstall.sh"
+  [ -f "$MODPATH/action.sh" ] && cp -f "$MODPATH/action.sh" "$LIVE_DIR/action.sh" && chmod 0755 "$LIVE_DIR/action.sh"
   [ -f "$MODPATH/zygisk/src.sha256" ] && cp -f "$MODPATH/zygisk/src.sha256" "$LIVE_DIR/zygisk/src.sha256"
   chmod 0755 "$LIVE_DIR/post-fs-data.sh" "$LIVE_DIR/service.sh"
   # Our own HTTPS downloader (scripts use it for every GitHub download; stock Android has no curl or wget).

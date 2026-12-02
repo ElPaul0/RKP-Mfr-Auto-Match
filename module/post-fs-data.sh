@@ -9,6 +9,7 @@ MODE_FILE="/data/adb/rkp_mfr_auto.mode"     # "black" = blacklist mode; anything
 CAM_AUTO_FILE="/data/adb/rkp_mfr_auto.cam_auto"
 REBOOT_FLAG="/data/adb/rkp_mfr_auto.reboot"
 DEBUG_LOG_FILE="/data/adb/rkp_mfr_auto.log"
+UPD_NOTE_FILE="/data/adb/rkp_mfr_auto.update.note"
 MODPROP="$MODDIR/module.prop"
 
 detect_zygisk_backend() {
@@ -863,6 +864,10 @@ update_module_desc() {
   else
     DESC="✅ Active — ${ZYGISK_BACKEND} | RKP: ${MFR}${OWNER_STR} (Pixel Camera excluded)"
   fi
+  # A newer release the WebUI found when the user checked (one line, written by the WebUI, removed by every install)
+  UPD_NOTE=$(head -n 1 "$UPD_NOTE_FILE" 2>/dev/null | tr -d '\r')
+  [ -n "$UPD_NOTE" ] && DESC="$DESC · $UPD_NOTE"
+  [ -f "$MODDIR/action.sh" ] && DESC="$DESC · ▶️ Action: optional quick health check."
   TMP_PROP="${MODPROP}.$$.tmp"
   if awk -v d="$DESC" 'BEGIN{done=0} /^description=/{print "description=" d; done=1; next} {print} END{if(!done) print "description=" d}' "$MODPROP" > "$TMP_PROP" 2>/dev/null; then
     cmp -s "$TMP_PROP" "$MODPROP" || mv "$TMP_PROP" "$MODPROP"
@@ -1561,6 +1566,12 @@ if [ "$1" = "--keybox" ]; then
   echo "ATTEST_MFR=$ATTEST_MFR"
   echo "RKP_MFRS=$RKP_MFRS"
   echo "WARNINGS=$WARNINGS"
+  exit 0
+fi
+
+# --desc: only rewrite the text on the module card (the WebUI calls it after writing or removing the update note)
+if [ "$1" = "--desc" ]; then
+  update_module_desc
   exit 0
 fi
 

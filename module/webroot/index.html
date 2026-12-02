@@ -408,6 +408,17 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       word-break: break-all;
     }
+    /* Apps tab: icon (from the manager, a letter until it loads), app name, package name under it */
+    .app-icon { position: relative; flex: none; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; background: var(--border); }
+    .app-icon .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; color: var(--text-muted); }
+    .app-icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+    .app-icon.has-img img { opacity: 1; }
+    .app-icon.has-img .ph { display: none; }
+    .app-item .info { min-width: 0; flex: 1; }
+    .manual-add { margin: 2px 0 12px; }
+    .manual-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+    .manual-row .search-input { margin: 0; flex: 1; min-width: 0; }
+    .app-item .info .app-name { font-size: 14px; word-break: break-word; }
 
     .suggest-box {
       margin-top: 10px;
@@ -917,13 +928,21 @@
         </div>
         <div class="setting-desc" id="modeDesc" style="margin:8px 0 12px;" data-i18n="apps.mode.descWhite">Whitelist (default): the apps you turn on keep their real manufacturer.</div>
         <div class="setting-desc" style="margin-bottom: 10px;" id="appsDesc" data-i18n="apps.desc">
-          Only installed apps are shown. Turn on an app to keep its real manufacturer (no spoofing). Changes apply on next app restart (no reboot required).
+          Turn on an app to keep its real manufacturer (no spoofing). Apps you turned on stay in the list even after you uninstall them, and apply again when you reinstall them. Changes apply on next app restart (no reboot required).
         </div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;">
           <button type="button" class="btn-chip primary" id="restartAppsBtn" data-i18n="btn.restartApps" disabled>Force Stop &amp; Clear Cache</button>
           <span id="restartAppsHint" class="setting-desc" style="margin:0;" data-i18n="apps.restartHint">Change a whitelist toggle to enable.</span>
         </div>
-        <input type="search" id="appSearch" class="search-input" placeholder="Search installed package..." data-i18n-placeholder="apps.search" />
+        <div class="manual-add">
+          <div class="setting-title" data-i18n="apps.manual.title">Add an app that isn't installed yet</div>
+          <div class="setting-desc" data-i18n="apps.manual.desc">Type its package name. It is switched on in this list right away and takes effect as soon as the app is installed. Installed apps: just use their switch below.</div>
+          <div class="manual-row">
+            <input type="text" id="manualPkg" class="search-input" placeholder="com.example.app" autocapitalize="off" autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn-chip primary" id="manualAddBtn" data-i18n="btn.add">Add</button>
+          </div>
+        </div>
+        <input type="search" id="appSearch" class="search-input" placeholder="Search app name or package..." data-i18n-placeholder="apps.search" />
         <div class="filter-row">
           <span id="appCountText" data-i18n="common.loading">Loading installed apps...</span>
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
@@ -1152,6 +1171,7 @@
   var SCRIPT_PATH = "/data/adb/modules/rkp_mfr_auto/post-fs-data.sh";
   var CONF_PATH = "/data/adb/rkp_mfr_auto.conf";
   var EXCLUDE_PATH = "/data/adb/rkp_mfr_auto.exclude";
+  var PKG_RE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
   var MODE_PATH = "/data/adb/rkp_mfr_auto.mode";
   var DEBUG_LOG_PATH = "/data/adb/rkp_mfr_auto.log";
   var REPO_URL = "https://github.com/Najip/RKP-Mfr-Auto-Match";
@@ -1166,6 +1186,11 @@
   var toastTimer = null;
   var installedApps = [];
   var appsLoaded = false;
+  // App names (labels) from the manager's WebUI bridge (ksu.getPackagesInfo), when it has one; otherwise only package names.
+  var appLabels = {}, labelsLoaded = false;
+  // App icons from the manager (ksu://icon/<package>). A letter stands in until one loads, and for good when the manager
+  // has no icon support (after three misses and no hit).
+  var iconStat = { ok: 0, bad: 0, failed: {} };
 
   var I18N = {
     en: {
@@ -1189,7 +1214,7 @@
       "apps.mode.descWhite": "Whitelist (default): the apps you turn on keep their real manufacturer. Every other app sees the spoofed one.",
       "apps.mode.descBlack": "Blacklist: every app keeps its real manufacturer, except the apps you turn on, which keep seeing the spoofed one. Detector apps and Google's core packages (Play services, Play Store, GSF) always see the spoofed one, and Pixel Camera stays with its own fixer.",
       "apps.cardTitle.black": "App Blacklist (Kept Spoofed)",
-      "apps.desc.black": "Only installed apps are shown. Turn on an app to keep it spoofed; every other app gets its real manufacturer. Changes apply on next app restart (no reboot required).",
+      "apps.desc.black": "Turn on an app to keep it spoofed; every other app gets its real manufacturer. Apps you turned on stay in the list even after you uninstall them, and apply again when you reinstall them. Changes apply on next app restart (no reboot required).",
       "apps.restartHint.black": "Change a blacklist toggle to enable.",
       "apps.count.black": "{n} installed ({e} blacklisted)",
       "toast.modeWhite": "Whitelist mode. Apps pick it up when they next start. No reboot required.",
@@ -1330,8 +1355,14 @@
       "common.loading": "Loading installed apps...",
       "common.system": "System",
       "apps.cardTitle": "App Whitelist (Excluded from Spoofing)",
-      "apps.desc": "Only installed apps are shown. Turn on an app to keep its real manufacturer (no spoofing). Changes apply on next app restart (no reboot required).",
-      "apps.search": "Search installed package...",
+      "apps.desc": "Turn on an app to keep its real manufacturer (no spoofing). Apps you turned on stay in the list even after you uninstall them, and apply again when you reinstall them. Changes apply on next app restart (no reboot required).",
+      "apps.notInstalled": "Not installed",
+      "apps.manual.title": "Add an app that isn't installed yet",
+      "apps.manual.desc": "Type its package name. It is switched on in this list right away and takes effect as soon as the app is installed. Installed apps: just use their switch below.",
+      "apps.manual.invalid": "That is not a valid package name (for example com.example.app).",
+      "apps.manual.already": "Already in the list and switched on.",
+      "btn.add": "Add",
+      "apps.search": "Search app name or package...",
       "apps.count": "{n} installed ({e} excluded)",
       "apps.showSystem": "Show system apps",
       "apps.couldNotList": "Could not list installed apps.",
@@ -1439,7 +1470,7 @@
       "apps.mode.descWhite": "白名单（默认）：开启的应用保留其真实厂商，其他应用看到伪装后的厂商。",
       "apps.mode.descBlack": "黑名单：除了开启的应用（仍看到伪装后的厂商）以外，所有应用都保留其真实厂商。检测类应用和 Google 核心包（Play 服务、Play 商店、GSF）始终看到伪装后的厂商，Pixel Camera 仍由其专属修复处理。",
       "apps.cardTitle.black": "应用黑名单（保持伪装）",
-      "apps.desc.black": "仅显示已安装的应用。开启某个应用即可让它保持伪装；其他所有应用都会得到真实厂商。更改在应用下次启动时生效（无需重启）。",
+      "apps.desc.black": "开启某个应用即可让它保持伪装；其他所有应用都会得到真实厂商。已开启的应用即使被卸载也会保留在列表中，重新安装后再次生效。更改在应用下次启动时生效（无需重启）。",
       "apps.restartHint.black": "修改黑名单开关后即可点击。",
       "apps.count.black": "已安装 {n} 个（黑名单 {e} 个）",
       "toast.modeWhite": "白名单模式。应用下次启动时生效，无需重启设备。",
@@ -1580,8 +1611,14 @@
       "common.loading": "正在加载已安装应用…",
       "common.system": "系统",
       "apps.cardTitle": "应用白名单（不进行伪装）",
-      "apps.desc": "仅显示已安装的应用。开启某个应用即可保留其真实厂商（不伪装）。更改在应用下次启动时生效（无需重启）。",
-      "apps.search": "搜索已安装的包名…",
+      "apps.desc": "开启某个应用即可保留其真实厂商（不伪装）。已开启的应用即使被卸载也会保留在列表中，重新安装后再次生效。更改在应用下次启动时生效（无需重启）。",
+      "apps.notInstalled": "未安装",
+      "apps.manual.title": "添加尚未安装的应用",
+      "apps.manual.desc": "输入其包名。它会立即在此列表中开启，并在应用安装后立即生效。已安装的应用：直接使用下方列表中的开关即可。",
+      "apps.manual.invalid": "这不是有效的包名（例如 com.example.app）。",
+      "apps.manual.already": "已在列表中并已开启。",
+      "btn.add": "添加",
+      "apps.search": "搜索应用名称或包名…",
       "apps.count": "已安装 {n} 个（已排除 {e} 个）",
       "apps.showSystem": "显示系统应用",
       "apps.couldNotList": "无法列出已安装的应用。",
@@ -2227,23 +2264,59 @@
   var appSortKey = "whitelisted";
   var appSortAsc = true;
 
+  function appTitle(a) { return appLabels[a.pkg] || a.pkg; }
+  function byTitle(a, b) { return appTitle(a).localeCompare(appTitle(b)) || a.pkg.localeCompare(b.pkg); }
   function sortAppItems(list) {
     var dir = appSortAsc ? 1 : -1;
     return list.slice().sort(function (a, b) {
       if (appSortKey === "whitelisted") {
         if (a.excluded !== b.excluded) return (a.excluded ? -1 : 1) * dir;
-        return a.pkg.localeCompare(b.pkg) * dir;
+        return byTitle(a, b);
       }
       if (appSortKey === "install") {
         if (a.installTs !== b.installTs) return (a.installTs - b.installTs) * dir;
-        return a.pkg.localeCompare(b.pkg);
+        return byTitle(a, b);
       }
       if (appSortKey === "used") {
         if (a.usedTs !== b.usedTs) return (a.usedTs - b.usedTs) * dir;
-        return a.pkg.localeCompare(b.pkg);
+        return byTitle(a, b);
       }
-      return a.pkg.localeCompare(b.pkg) * dir;
+      return byTitle(a, b) * dir;
     });
+  }
+  // Asks the manager for the names of the listed apps, 120 at a time with a pause in between so the page stays smooth.
+  // Names are optional: any error just leaves package names.
+  function loadLabels(pkgs) {
+    var k = window.ksu;
+    if (!k || typeof k.getPackagesInfo !== "function") return Promise.resolve();
+    var todo = pkgs.filter(function (p) { return !Object.prototype.hasOwnProperty.call(appLabels, p); });
+    function chunk(i) {
+      if (i >= todo.length) return Promise.resolve();
+      return new Promise(function (res) { setTimeout(res, 0); }).then(function () {
+        var r = k.getPackagesInfo(JSON.stringify(todo.slice(i, i + 120)));
+        return r;
+      }).then(function (r) {
+        if (typeof r === "string") r = JSON.parse(r);
+        todo.slice(i, i + 120).forEach(function (p) { appLabels[p] = ""; });
+        if (r && r.length) r.forEach(function (x) {
+          if (x && x.packageName && typeof x.appLabel === "string" && x.appLabel.trim()) appLabels[x.packageName] = x.appLabel.trim();
+        });
+        return chunk(i + 120);
+      });
+    }
+    return chunk(0).catch(function () {});
+  }
+  function iconLetter(pkg) {
+    var generic = ["app", "apps", "android", "mobile", "free", "lite", "pro", "beta", "client"];
+    var parts = pkg.split(".").filter(Boolean);
+    for (var i = parts.length - 1; i >= 1; i--) if (generic.indexOf(parts[i].toLowerCase()) < 0) return parts[i].charAt(0).toUpperCase();
+    return (parts[parts.length - 1] || "?").charAt(0).toUpperCase();
+  }
+  function appIconHtml(pkg, missing) {
+    var ph = '<span class="ph">' + escapeHtml(iconLetter(pkg)) + "</span>";
+    var img = (missing || iconStat.failed[pkg] || (iconStat.ok === 0 && iconStat.bad >= 3)) ? "" :
+      '<img alt="" loading="lazy" decoding="async" width="40" height="40" data-pkg="' + escapeHtml(pkg) + '" src="ksu://icon/' + escapeHtml(pkg) + '">';
+    return '<span class="app-icon" aria-hidden="true">' + ph + img + "</span>";
   }
 
   function updateSortDirBtn() {
@@ -2266,7 +2339,10 @@
     var countEl = dyn(document.getElementById("appCountText"));
     var showSys = document.getElementById("showSystemToggle").checked;
     countEl.textContent = t("common.loading");
-    return ksuExec(runScriptCmd(showSys ? "--list-apps all" : "--list-apps")).then(function (res) {
+    var listP = ksuExec(runScriptCmd(showSys ? "--list-apps all" : "--list-apps"));
+    var fileP = ksuExec('cat "' + EXCLUDE_PATH + '" 2>/dev/null');
+    return Promise.all([listP, fileP]).then(function (rr) {
+      var res = rr[0];
       if (res.errno !== 0 && !res.stdout) {
         countEl.textContent = t("apps.couldNotList");
         container.innerHTML = "";
@@ -2283,6 +2359,14 @@
           usedTs: parseInt(parts[4] || "0", 10) || 0
         };
       }).filter(function (a) { return a.pkg; });
+      // Apps in the list that are not installed (uninstalled, or added by hand) stay in it: they apply again as soon
+      // as the app is installed. They are shown with "Not installed" so they can be switched off.
+      var seen = {};
+      installedApps.forEach(function (a) { seen[a.pkg] = true; });
+      String(rr[1].stdout || "").split("\n").forEach(function (l) {
+        var p = l.replace(/\r/g, "").trim();
+        if (PKG_RE.test(p) && !seen[p]) { seen[p] = true; installedApps.push({ pkg: p, type: "user", excluded: true, missing: true, installTs: 0, usedTs: 0 }); }
+      });
 
       for (var bi = 0; bi < installedApps.length; bi++) {
         var ap = installedApps[bi];
@@ -2293,6 +2377,11 @@
 
       renderWhitelist();
       updateRestartAppsBtn();
+      // names come after the list is already on screen, then it is drawn once more
+      var before = Object.keys(appLabels).length;
+      return loadLabels(installedApps.filter(function (a) { return !a.missing; }).map(function (a) { return a.pkg; })).then(function () {
+        if (Object.keys(appLabels).length !== before) renderWhitelist();
+      });
     });
   }
 
@@ -2301,14 +2390,14 @@
     var countEl = dyn(document.getElementById("appCountText"));
     var q = (document.getElementById("appSearch").value || "").trim().toLowerCase();
     var filtered = sortAppItems(installedApps.filter(function (a) {
-      return !q || a.pkg.toLowerCase().indexOf(q) >= 0;
+      return !q || a.pkg.toLowerCase().indexOf(q) >= 0 || (appLabels[a.pkg] || "").toLowerCase().indexOf(q) >= 0;
     }));
 
     var excludedCount = 0;
     for (var i = 0; i < installedApps.length; i++) {
       if (installedApps[i].excluded) excludedCount++;
     }
-    countEl.textContent = t(listMode === "black" ? "apps.count.black" : "apps.count", { n: filtered.length, e: excludedCount });
+    countEl.textContent = t(listMode === "black" ? "apps.count.black" : "apps.count", { n: filtered.filter(function (a) { return !a.missing; }).length, e: excludedCount });
 
     if (filtered.length === 0) {
       container.innerHTML = '<div class="setting-desc">' + escapeHtml(t("apps.noMatch")) + "</div>";
@@ -2317,9 +2406,13 @@
 
     var html = "";
     filtered.forEach(function (a) {
-      var badge = a.type === "sys" ? '<span class="pill info">' + escapeHtml(t("common.system")) + "</span>" : "";
-      html += '<div class="app-item"><div style="min-width:0;flex:1;">' +
-        '<div class="app-pkg" style="color:var(--text);font-size:12px;">' + escapeHtml(a.pkg) + "</div>" +
+      var badge = a.missing ? '<span class="pill warn">' + escapeHtml(t("apps.notInstalled")) + "</span>"
+        : a.type === "sys" ? '<span class="pill info">' + escapeHtml(t("common.system")) + "</span>" : "";
+      var label = appLabels[a.pkg] || "";
+      html += '<div class="app-item">' + appIconHtml(a.pkg, a.missing) + '<div class="info">' +
+        (label && label !== a.pkg
+          ? '<div class="app-name">' + escapeHtml(label) + '</div><div class="app-pkg">' + escapeHtml(a.pkg) + "</div>"
+          : '<div class="app-pkg" style="color:var(--text);font-size:12px;">' + escapeHtml(a.pkg) + "</div>") +
         (badge ? '<div style="margin-top:4px;">' + badge + "</div>" : "") +
         '</div><label class="switch"><input type="checkbox" class="wl-toggle" data-pkg="' +
         escapeHtml(a.pkg) + '"' + (a.excluded ? " checked" : "") + " />" +
@@ -2332,7 +2425,7 @@
     var custom = installedApps
       .filter(function (a) { return a.excluded; })
       .map(function (a) { return a.pkg; })
-      .filter(function (p) { return /^[a-zA-Z0-9._-]+$/.test(p); });
+      .filter(function (p) { return PKG_RE.test(p); });
     var payload = custom.join("\\n") + (custom.length ? "\\n" : "");
     return ksuExec('printf \'' + payload + '\' > "' + EXCLUDE_PATH + '" && chmod 0644 "' + EXCLUDE_PATH + '" 2>/dev/null').then(function (res) {
       if (res.errno === 0) {
@@ -2516,6 +2609,16 @@
       return r.json();
     });
   }
+  // The line on the module card in the manager: "⬆️ Update: vX (Channel)" while the chosen channel has a newer build, written
+  // after each check and when the channel changes. Any install removes it (customize.sh).
+  var UPD_NOTE_FILE = "/data/adb/rkp_mfr_auto.update.note";
+  function writeUpdNote() {
+    if (!updLatest) return Promise.resolve();
+    var sl = updLatest[updChannel()];
+    var CH = { release: "Release", pre: "Pre-release", canary: "Canary" };
+    var note = sl && sl.newer ? "\u2B06\uFE0F Update: " + String(sl.tag).replace(/[^A-Za-z0-9._+-]/g, "") + " (" + CH[updChannel()] + ")" : "";
+    return ksuExec((note ? "printf '%s\\n' '" + note + "' > \"" + UPD_NOTE_FILE + "\"" : "rm -f \"" + UPD_NOTE_FILE + "\"") + "; " + runScriptCmd("--desc") + " >/dev/null 2>&1");
+  }
   function checkUpdate() {
     if (updBusy) return;
     updBusy = true; renderUpdate();
@@ -2538,6 +2641,7 @@
       }
       updLatest = { release: mk(pickRelease(list, true)), pre: mk(pickRelease(list, false)), canary: canary };
       updBusy = false; renderUpdate();
+      writeUpdNote();
       var sl = updLatest[updChannel()];
       if (sl.none) showToast(t("upd.none." + updChannel()));
       else showToast(sl.newer ? t("upd.newer", { tag: sl.tag }) : sl.comparable ? t("upd.current." + updChannel()) : t("upd.unknown", { tag: sl.tag }));
@@ -3019,6 +3123,41 @@
   }
 
   document.getElementById("appSearch").addEventListener("input", renderWhitelist);
+  function manualAdd() {
+    var input = document.getElementById("manualPkg");
+    var p = String(input.value || "").trim();
+    if (!PKG_RE.test(p)) { showToast(t("apps.manual.invalid")); return; }
+    if (!appsLoaded) return;
+    var item = null;
+    for (var i = 0; i < installedApps.length; i++) if (installedApps[i].pkg === p) { item = installedApps[i]; break; }
+    if (item && item.excluded) { showToast(t("apps.manual.already")); input.value = ""; return; }
+    if (item) {
+      item.excluded = true;
+      if (!item.missing && item.excluded !== !!baselineExcluded[p]) pendingRestartPkgs[p] = true;
+      updateRestartAppsBtn();
+    } else installedApps.push({ pkg: p, type: "user", excluded: true, missing: true, installTs: 0, usedTs: 0 });
+    input.value = "";
+    saveExcludeList();
+  }
+  document.getElementById("manualAddBtn").addEventListener("click", manualAdd);
+  document.getElementById("manualPkg").addEventListener("keydown", function (e) { if (e.key === "Enter") manualAdd(); });
+  (function () {
+    // icon load / error events do not bubble: listen in the capture phase on the list
+    var wl = document.getElementById("whitelistContainer");
+    wl.addEventListener("load", function (e) {
+      var img = e.target;
+      if (!img || img.tagName !== "IMG") return;
+      iconStat.ok += 1;
+      img.parentNode.classList.add("has-img");
+    }, true);
+    wl.addEventListener("error", function (e) {
+      var img = e.target;
+      if (!img || img.tagName !== "IMG") return;
+      iconStat.bad += 1;
+      iconStat.failed[img.getAttribute("data-pkg")] = true;
+      img.parentNode.removeChild(img);
+    }, true);
+  })();
   document.getElementById("showSystemToggle").addEventListener("change", function () { loadInstalledApps(); });
   document.getElementById("appSortKey").addEventListener("change", function (e) {
     appSortKey = e.target.value || "whitelisted";
@@ -3041,7 +3180,7 @@
     }
     if (!item) return;
     item.excluded = cb.checked;
-    if (item.excluded !== !!baselineExcluded[pkg]) {
+    if (!item.missing && item.excluded !== !!baselineExcluded[pkg]) {
       pendingRestartPkgs[pkg] = true;
     } else {
       delete pendingRestartPkgs[pkg];
@@ -3147,6 +3286,7 @@
   document.getElementById("updChannelSel").addEventListener("change", function () {
     try { localStorage.setItem(UPD_KEY, this.value); } catch (e2) {}
     renderUpdate();
+    writeUpdNote();
   });
   document.getElementById("updCheckBtn").addEventListener("click", checkUpdate);
   document.getElementById("updRebootBtn").addEventListener("click", rebootTap);
