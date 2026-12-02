@@ -1,7 +1,8 @@
-# v0.4.2-hotfix
+# v0.4.2-hotfix.2
 
 ### Changes
 
+- [`c7efea3`](https://github.com/Najip/RKP-Mfr-Auto-Match/commit/c7efea390646ea21bb7e6b496648fb0857f07419) Hot install also copies bin/dl.jar into the live module (it was left out, so downloads fell back to curl/wget)
 - [`b686fc4`](https://github.com/Najip/RKP-Mfr-Auto-Match/commit/b686fc4ecd2b7b9b5de13f883d9b25a41249768c) Fix the Home status banner going back to "Checking keybox...": re-applying translations no longer overwrites text the page filled in
 - [`0e99051`](https://github.com/Najip/RKP-Mfr-Auto-Match/commit/0e99051b10862636bfcd5239958b3acdffdfc9b5) Log tools for developers only: everyone gets Capture Snapshot and Report Issue (pre-filled GitHub issue); viewer, copy, export and save need the hidden option, which no longer turns on with the debug log
 - [`5b9b0d1`](https://github.com/Najip/RKP-Mfr-Auto-Match/commit/5b9b0d1750e2f8a95a362b463bc1a22e0406a17b) Hidden developer option like bindhosts (tap the status banner 5 times): Save log to Download, greyed out until the debug log is on, no reboot needed
@@ -13,4 +14,4 @@
 - [`2d4bfb0`](https://github.com/Najip/RKP-Mfr-Auto-Match/commit/2d4bfb07d833726d0ce8f894dba12d15ccd81134) WebUI updater reports how the install ended: hot (reload, reopen the manager if needed) or reboot needed
 - [`aa92215`](https://github.com/Najip/RKP-Mfr-Auto-Match/commit/aa92215d06b4c6a8d75b860a237bed7a39b1beae) Updater with Release / Pre-release / Canary channels (WebUI Settings > Updates), rolling canary release from CI
 
-**Full Changelog**: https://github.com/Najip/RKP-Mfr-Auto-Match/compare/v0.4.1...v0.4.2-hotfix
+**Full Changelog**: https://github.com/Najip/RKP-Mfr-Auto-Match/compare/v0.4.1...v0.4.2-hotfix.2
