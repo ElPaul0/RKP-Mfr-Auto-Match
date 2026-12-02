@@ -85,6 +85,8 @@ WebUI 已完整翻译为英文和简体中文，缺失的字符串会回退到�
 
 [Najip/OhMyKeymint-webui-addon](https://github.com/Najip/OhMyKeymint-webui-addon)：原版 [Oh My Keymint](https://github.com/qwq233/OhMyKeymint)（qwq233）的独立 KernelSU WebUI 附加模块。可编辑 OMK 的目标列表、信任值、设备身份、过滤以及 TEE / StrongBox keybox，并在其首页和模块管理器中显示 OMK 状态。
 
+在 RKP Manufacturer Auto-Match 之外同时安装原版 Oh My Keymint 和这个附加模块是**可选但推荐的**；三者可以配合使用，并且互相推荐（OhMyKeymint-webui-addon 的 README 也推荐本模块）。本模块的安装程序只会打印一条简短说明（🟢 已安装 / 🟡 可选，附链接），不会询问，也不会为它们安装或更改任何东西。
+
 本模块的主页有对应的**推荐模块**卡片：已安装时显示 🟢 绿色，未安装时显示 🟡 黄色和**安装**按钮。按钮会在浏览器中打开最新发布页，供你下载 zip。
 
 ## 关于 Pixel 相机与严格的银行 / UPI 应用
