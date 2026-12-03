@@ -292,9 +292,9 @@ static void companion_handler(int fd) {
     bool is_cam = is_camera_package(proc_name);
     bool listed = is_user_whitelisted(proc_name);
     bool is_detector = is_detector_package(proc_name);
-    // is_wl = "this app gets its real manufacturer back". Whitelist mode: the listed apps. Blacklist mode: all apps
-    // except the listed ones, the detector apps, Pixel Camera and Google's core packages.
-    bool is_wl = is_blacklist_mode() ? (!listed && !is_detector && !is_cam && !is_hardcoded_package(proc_name)) : listed;
+    // is_wl = "this app gets its real manufacturer back". Whitelist mode: the listed apps (excluding detector apps).
+    // Blacklist mode: all apps except the listed ones, the detector apps, Pixel Camera and Google's core packages.
+    bool is_wl = is_blacklist_mode() ? (!listed && !is_detector && !is_cam && !is_hardcoded_package(proc_name)) : (listed && !is_detector);
     // root managers: always the real manufacturer, whatever the list or its mode says
     if (is_manager_package(proc_name)) is_wl = true;
 
