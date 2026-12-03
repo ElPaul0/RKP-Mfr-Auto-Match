@@ -418,7 +418,7 @@
     /* not ".info": that name is also the grey pill ("pill info"), which then stretched across the row */
     .app-item .app-info { min-width: 0; flex: 1; }
     .app-item > .pill { flex: none; }
-    .manual-add { margin: 2px 0 12px; }
+    .manual-add { margin: 14px 0 0; }
     .bk-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
     .bk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface-alt); border-radius: 10px; padding: 9px 12px; }
     .bk-row .info { min-width: 0; flex: 1; }
@@ -959,14 +959,6 @@
           <button type="button" class="btn-chip primary" id="restartAppsBtn" data-i18n="btn.restartApps" disabled>Force Stop &amp; Clear Cache</button>
           <span id="restartAppsHint" class="setting-desc" style="margin:0;" data-i18n="apps.restartHint.black">Change a blacklist toggle to enable.</span>
         </div>
-        <div class="manual-add">
-          <div class="setting-title" data-i18n="apps.manual.title">Add an app that isn't installed yet</div>
-          <div class="setting-desc" data-i18n="apps.manual.desc">Type its package name. It is switched on in this list right away and takes effect as soon as the app is installed. Installed apps: just use their switch below.</div>
-          <div class="manual-row">
-            <input type="text" id="manualPkg" class="search-input" placeholder="com.example.app" autocapitalize="off" autocomplete="off" spellcheck="false" />
-            <button type="button" class="btn-chip primary" id="manualAddBtn" data-i18n="btn.add">Add</button>
-          </div>
-        </div>
         <input type="search" id="appSearch" class="search-input" placeholder="Search app name or package..." data-i18n-placeholder="apps.search" />
         <div class="filter-row">
           <span id="appCountText" data-i18n="common.loading">Loading installed apps...</span>
@@ -985,6 +977,14 @@
           <button type="button" id="appSortDirBtn" class="sort-dir-btn" aria-label="Toggle sort order">↑</button>
         </div>
         <div id="whitelistContainer" class="app-list"></div>
+        <div class="manual-add">
+          <div class="setting-title" data-i18n="apps.manual.title">Add an app that isn't installed yet</div>
+          <div class="setting-desc" data-i18n="apps.manual.desc">Type its package name. It is switched on in this list right away and takes effect as soon as the app is installed. Installed apps: just use their switch above.</div>
+          <div class="manual-row">
+            <input type="text" id="manualPkg" class="search-input" placeholder="com.example.app" autocapitalize="off" autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn-chip primary" id="manualAddBtn" data-i18n="btn.add">Add</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1430,7 +1430,7 @@
       "apps.desc": "Turn on an app to keep its real manufacturer (no spoofing). Apps you turned on stay in the list even after you uninstall them, and apply again when you reinstall them. Changes apply on next app restart (no reboot required).",
       "apps.notInstalled": "Not installed",
       "apps.manual.title": "Add an app that isn't installed yet",
-      "apps.manual.desc": "Type its package name. It is switched on in this list right away and takes effect as soon as the app is installed. Installed apps: just use their switch below.",
+      "apps.manual.desc": "Type its package name. It is switched on in this list right away and takes effect as soon as the app is installed. Installed apps: just use their switch above.",
       "apps.manual.invalid": "That is not a valid package name (for example com.example.app).",
       "apps.manual.already": "Already in the list and switched on.",
       "apps.manual.camera": "This is the Pixel Camera found on this phone: the module handles it by itself, so it is not in the list.",
@@ -1730,7 +1730,7 @@
       "apps.desc": "开启某个应用即可保留其真实厂商（不伪装）。已开启的应用即使被卸载也会保留在列表中，重新安装后再次生效。更改在应用下次启动时生效（无需重启）。",
       "apps.notInstalled": "未安装",
       "apps.manual.title": "添加尚未安装的应用",
-      "apps.manual.desc": "输入其包名。它会立即在此列表中开启，并在应用安装后立即生效。已安装的应用：直接使用下方列表中的开关即可。",
+      "apps.manual.desc": "输入其包名。它会立即在此列表中开启，并在应用安装后立即生效。已安装的应用：直接使用上方列表中的开关即可。",
       "apps.manual.invalid": "这不是有效的包名（例如 com.example.app）。",
       "apps.manual.already": "已在列表中并已开启。",
       "apps.manual.camera": "这是本机检测到的 Pixel 相机：模块会自动处理它，因此不在列表中。",
