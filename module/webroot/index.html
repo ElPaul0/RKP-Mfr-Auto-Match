@@ -767,25 +767,13 @@
       opacity: 0.75;
     }
 
-    #tab-apps.active {
-      display: flex;
-      flex-direction: column;
-      height: calc(100vh - 150px);
-      height: calc(100dvh - 150px);
-      min-height: 360px;
-    }
-
-    #tab-apps .card {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-      margin-bottom: 0;
-    }
-
+    /* Apps tab: the list scrolls in its own box with a fixed height (screen minus header and bottom nav),
+       so it never shrinks to a sliver when the text above it is long (the Blacklist description is longer),
+       and the page stays short however many apps are installed. The page scrolls to bring the box into view. */
     #whitelistContainer {
-      flex: 1;
-      min-height: 0;
+      height: calc(100vh - 200px);
+      height: calc(100dvh - 200px);
+      min-height: 320px;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       padding-right: 2px;
