@@ -418,7 +418,7 @@
     /* not ".info": that name is also the grey pill ("pill info"), which then stretched across the row */
     .app-item .app-info { min-width: 0; flex: 1; }
     .app-item > .pill { flex: none; }
-    .manual-add { margin: 2px 0 12px; }
+    .manual-add { margin: 14px 0 0; }
     .bk-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
     .bk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface-alt); border-radius: 10px; padding: 9px 12px; }
     .bk-row .info { min-width: 0; flex: 1; }
@@ -834,6 +834,16 @@
         <button type="button" class="btn-chip danger sb-dismiss" id="sbDismiss" disabled data-i18n="sb.dismiss">Dismiss</button>
       </div>
 
+      <div id="modeNotice" class="suggest-box" style="display:none;margin:0 0 12px;" role="status">
+        <div style="font-weight:700;font-size:15px;" data-i18n="modeNotice.title">Switched to Blacklist mode</div>
+        <div data-i18n="modeNotice.body">Blacklist is now the default.</div>
+        <div id="modeNoticeList" style="display:none;" data-i18n="modeNotice.list">Your old whitelist was saved in Settings > Backups.</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn-chip primary" id="modeNoticeApps" data-i18n="modeNotice.open">Open Apps</button>
+          <button type="button" class="btn-chip" id="modeNoticeOk" data-i18n="modeNotice.ok">Got it</button>
+        </div>
+      </div>
+
       <div id="compatWarn" class="suggest-box caution" style="display:none;margin:0 0 12px;"></div>
 
       <div class="card">
@@ -936,26 +946,18 @@
     <!-- APPS TAB -->
     <section id="tab-apps" class="tab-panel">
       <div class="card">
-        <div class="card-title" id="appsTitle" data-i18n="apps.cardTitle">App Whitelist (Excluded from Spoofing)</div>
+        <div class="card-title" id="appsTitle" data-i18n="apps.cardTitle.black">App Blacklist (Kept Spoofed)</div>
         <div class="theme-grid" id="modeGrid" role="group" aria-label="App list mode" style="margin-top:0;">
-          <button type="button" class="theme-opt active" data-mode-choice="white"><span data-i18n="apps.mode.white">Whitelist</span></button>
-          <button type="button" class="theme-opt" data-mode-choice="black"><span data-i18n="apps.mode.black">Blacklist</span></button>
+          <button type="button" class="theme-opt active" data-mode-choice="black"><span data-i18n="apps.mode.black">Blacklist</span></button>
+          <button type="button" class="theme-opt" data-mode-choice="white"><span data-i18n="apps.mode.white">Whitelist</span></button>
         </div>
-        <div class="setting-desc" id="modeDesc" style="margin:8px 0 12px;" data-i18n="apps.mode.descWhite">Whitelist (default): the apps you turn on keep their real manufacturer.</div>
-        <div class="setting-desc" style="margin-bottom: 10px;" id="appsDesc" data-i18n="apps.desc">
-          Turn on an app to keep its real manufacturer (no spoofing). Apps you turned on stay in the list even after you uninstall them, and apply again when you reinstall them. Changes apply on next app restart (no reboot required).
+        <div class="setting-desc" id="modeDesc" style="margin:8px 0 12px;" data-i18n="apps.mode.descBlack">Blacklist (default): every app keeps its real manufacturer, except the apps you turn on.</div>
+        <div class="setting-desc" style="margin-bottom: 10px;" id="appsDesc" data-i18n="apps.desc.black">
+          Turn on an app to keep it spoofed; every other app gets its real manufacturer. Apps you turned on stay in the list even after you uninstall them, and apply again when you reinstall them. Changes apply on next app restart (no reboot required).
         </div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;">
           <button type="button" class="btn-chip primary" id="restartAppsBtn" data-i18n="btn.restartApps" disabled>Force Stop &amp; Clear Cache</button>
-          <span id="restartAppsHint" class="setting-desc" style="margin:0;" data-i18n="apps.restartHint">Change a whitelist toggle to enable.</span>
-        </div>
-        <div class="manual-add">
-          <div class="setting-title" data-i18n="apps.manual.title">Add an app that isn't installed yet</div>
-          <div class="setting-desc" data-i18n="apps.manual.desc">Type its package name. It is switched on in this list right away and takes effect as soon as the app is installed. Installed apps: just use their switch below.</div>
-          <div class="manual-row">
-            <input type="text" id="manualPkg" class="search-input" placeholder="com.example.app" autocapitalize="off" autocomplete="off" spellcheck="false" />
-            <button type="button" class="btn-chip primary" id="manualAddBtn" data-i18n="btn.add">Add</button>
-          </div>
+          <span id="restartAppsHint" class="setting-desc" style="margin:0;" data-i18n="apps.restartHint.black">Change a blacklist toggle to enable.</span>
         </div>
         <input type="search" id="appSearch" class="search-input" placeholder="Search app name or package..." data-i18n-placeholder="apps.search" />
         <div class="filter-row">
@@ -967,7 +969,7 @@
         </div>
         <div class="sort-row">
           <select id="appSortKey" class="sort-select" aria-label="Sort apps">
-            <option value="whitelisted" id="sortListedOpt" data-i18n="apps.sort.whitelisted">Sort: Whitelisted</option>
+            <option value="whitelisted" id="sortListedOpt" data-i18n="apps.sort.blacklisted">Sort: Blacklisted</option>
             <option value="name" data-i18n="apps.sort.name">Sort: Name</option>
             <option value="install" data-i18n="apps.sort.install">Sort: Install time</option>
             <option value="used" data-i18n="apps.sort.used">Sort: Last used</option>
@@ -975,6 +977,14 @@
           <button type="button" id="appSortDirBtn" class="sort-dir-btn" aria-label="Toggle sort order">↑</button>
         </div>
         <div id="whitelistContainer" class="app-list"></div>
+        <div class="manual-add">
+          <div class="setting-title" data-i18n="apps.manual.title">Add an app that isn't installed yet</div>
+          <div class="setting-desc" data-i18n="apps.manual.desc">Type its package name. It is switched on in this list right away and takes effect as soon as the app is installed. Installed apps: just use their switch above.</div>
+          <div class="manual-row">
+            <input type="text" id="manualPkg" class="search-input" placeholder="com.example.app" autocapitalize="off" autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn-chip primary" id="manualAddBtn" data-i18n="btn.add">Add</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1248,14 +1258,19 @@
       "apps.sort.blacklisted": "Sort: Blacklisted",
       "apps.mode.white": "Whitelist",
       "apps.mode.black": "Blacklist",
-      "apps.mode.descWhite": "Whitelist (default): the apps you turn on keep their real manufacturer. Every other app sees the spoofed one.",
-      "apps.mode.descBlack": "Blacklist: every app keeps its real manufacturer, except the apps you turn on, which keep seeing the spoofed one. Detector apps and Google's core packages (Play services, Play Store, GSF) always see the spoofed one, and Pixel Camera stays with its own fixer.",
+      "apps.mode.descWhite": "Whitelist: the apps you turn on keep their real manufacturer. Every other app sees the spoofed one.",
+      "apps.mode.descBlack": "Blacklist (default): every app keeps its real manufacturer, except the apps you turn on, which keep seeing the spoofed one. Detector apps and Google's core packages (Play services, Play Store, GSF) always see the spoofed one, and Pixel Camera stays with its own fixer.",
       "apps.cardTitle.black": "App Blacklist (Kept Spoofed)",
       "apps.desc.black": "Turn on an app to keep it spoofed; every other app gets its real manufacturer. Apps you turned on stay in the list even after you uninstall them, and apply again when you reinstall them. Changes apply on next app restart (no reboot required).",
       "apps.restartHint.black": "Change a blacklist toggle to enable.",
       "apps.count.black": "{n} installed ({e} blacklisted)",
       "toast.modeWhite": "Whitelist mode. Apps pick it up when they next start. No reboot required.",
       "toast.modeBlack": "Blacklist mode. Apps pick it up when they next start. No reboot required.",
+      "modeNotice.title": "Switched to Blacklist mode",
+      "modeNotice.body": "Blacklist is now the default: every app gets its real manufacturer, so apps that broke with the spoofed one just work. Detector apps, Google's core apps and Pixel Camera are handled as before. Prefer Whitelist? Switch back any time in Apps.",
+      "modeNotice.list": "Your old whitelist was saved in Settings > Backups.",
+      "modeNotice.open": "Open Apps",
+      "modeNotice.ok": "Got it",
       "toast.modeFailed": "Could not save the mode.",
       "apps.sort.name": "Sort: Name",
       "apps.sort.install": "Sort: Install time",
@@ -1415,7 +1430,7 @@
       "apps.desc": "Turn on an app to keep its real manufacturer (no spoofing). Apps you turned on stay in the list even after you uninstall them, and apply again when you reinstall them. Changes apply on next app restart (no reboot required).",
       "apps.notInstalled": "Not installed",
       "apps.manual.title": "Add an app that isn't installed yet",
-      "apps.manual.desc": "Type its package name. It is switched on in this list right away and takes effect as soon as the app is installed. Installed apps: just use their switch below.",
+      "apps.manual.desc": "Type its package name. It is switched on in this list right away and takes effect as soon as the app is installed. Installed apps: just use their switch above.",
       "apps.manual.invalid": "That is not a valid package name (for example com.example.app).",
       "apps.manual.already": "Already in the list and switched on.",
       "apps.manual.camera": "This is the Pixel Camera found on this phone: the module handles it by itself, so it is not in the list.",
@@ -1543,14 +1558,19 @@
       "apps.sort.blacklisted": "排序：黑名单优先",
       "apps.mode.white": "白名单",
       "apps.mode.black": "黑名单",
-      "apps.mode.descWhite": "白名单（默认）：开启的应用保留其真实厂商，其他应用看到伪装后的厂商。",
-      "apps.mode.descBlack": "黑名单：除了开启的应用（仍看到伪装后的厂商）以外，所有应用都保留其真实厂商。检测类应用和 Google 核心包（Play 服务、Play 商店、GSF）始终看到伪装后的厂商，Pixel Camera 仍由其专属修复处理。",
+      "apps.mode.descWhite": "白名单：开启的应用保留其真实厂商，其他应用看到伪装后的厂商。",
+      "apps.mode.descBlack": "黑名单（默认）：除了开启的应用（仍看到伪装后的厂商）以外，所有应用都保留其真实厂商。检测类应用和 Google 核心包（Play 服务、Play 商店、GSF）始终看到伪装后的厂商，Pixel Camera 仍由其专属修复处理。",
       "apps.cardTitle.black": "应用黑名单（保持伪装）",
       "apps.desc.black": "开启某个应用即可让它保持伪装；其他所有应用都会得到真实厂商。已开启的应用即使被卸载也会保留在列表中，重新安装后再次生效。更改在应用下次启动时生效（无需重启）。",
       "apps.restartHint.black": "修改黑名单开关后即可点击。",
       "apps.count.black": "已安装 {n} 个（黑名单 {e} 个）",
       "toast.modeWhite": "白名单模式。应用下次启动时生效，无需重启设备。",
       "toast.modeBlack": "黑名单模式。应用下次启动时生效，无需重启设备。",
+      "modeNotice.title": "已切换为黑名单模式",
+      "modeNotice.body": "黑名单现为默认模式：所有应用都会得到真实厂商，因伪装厂商而出问题的应用可以正常使用。检测类应用、Google 核心应用和 Pixel Camera 的处理方式不变。想用白名单？随时可在「应用」中切换回去。",
+      "modeNotice.list": "你原来的白名单已保存在「设置 > 备份」中。",
+      "modeNotice.open": "打开应用",
+      "modeNotice.ok": "知道了",
       "toast.modeFailed": "无法保存模式。",
       "apps.sort.name": "排序：名称",
       "apps.sort.install": "排序：安装时间",
@@ -1710,7 +1730,7 @@
       "apps.desc": "开启某个应用即可保留其真实厂商（不伪装）。已开启的应用即使被卸载也会保留在列表中，重新安装后再次生效。更改在应用下次启动时生效（无需重启）。",
       "apps.notInstalled": "未安装",
       "apps.manual.title": "添加尚未安装的应用",
-      "apps.manual.desc": "输入其包名。它会立即在此列表中开启，并在应用安装后立即生效。已安装的应用：直接使用下方列表中的开关即可。",
+      "apps.manual.desc": "输入其包名。它会立即在此列表中开启，并在应用安装后立即生效。已安装的应用：直接使用上方列表中的开关即可。",
       "apps.manual.invalid": "这不是有效的包名（例如 com.example.app）。",
       "apps.manual.already": "已在列表中并已开启。",
       "apps.manual.camera": "这是本机检测到的 Pixel 相机：模块会自动处理它，因此不在列表中。",
@@ -2337,9 +2357,9 @@
     });
   }
 
-  // App list mode: "white" (default) = the listed apps keep their real manufacturer; "black" = every app keeps it
-  // except the listed ones. The file /data/adb/rkp_mfr_auto.mode holds "black" or "white"; missing = white.
-  var listMode = "white";
+  // App list mode: "black" (default) = every app keeps its real manufacturer except the listed ones; "white" = only the
+  // listed apps keep it. The file /data/adb/rkp_mfr_auto.mode holds "black" or "white"; missing = black.
+  var listMode = "black";
   function setI18nKey(id, key) {
     var el = document.getElementById(id);
     if (el) el.setAttribute("data-i18n", key);
@@ -2360,12 +2380,12 @@
   }
   function loadListMode() {
     return ksuExec('head -n 1 "' + MODE_PATH + '" 2>/dev/null').then(function (res) {
-      listMode = String(res.stdout || "").trim() === "black" ? "black" : "white";
+      listMode = String(res.stdout || "").trim() === "white" ? "white" : "black";
       renderAppsMode();
     });
   }
   function setListMode(mode) {
-    if (mode !== "black") mode = "white";
+    if (mode !== "white") mode = "black";
     if (mode === listMode) return Promise.resolve();
     return ksuExec(bkSave("mode") + "printf '%s\\n' " + mode + ' > "' + MODE_PATH + '" && chmod 0644 "' + MODE_PATH + '" 2>/dev/null').then(function (res) {
       if (res.errno !== 0) { showToast(t("toast.modeFailed"), 0, "SET-02"); return; }
@@ -3774,6 +3794,28 @@
     });
   })();
 
+  // One time after the update that made Blacklist the default: the installer switched a whitelist user over and left
+  // this file (it holds how many apps the old whitelist had). Shown on Home until "Got it".
+  var MODE_NOTICE_FILE = "/data/adb/rkp_mfr_auto.mode_notice";
+  function loadModeNotice() {
+    return ksuExec('cat "' + MODE_NOTICE_FILE + '" 2>/dev/null').then(function (res) {
+      var raw = String(res.stdout || "").trim();
+      var on = res.errno === 0 && raw !== "";
+      document.getElementById("modeNotice").style.display = on ? "flex" : "none";
+      document.getElementById("modeNoticeList").style.display = on && parseInt(raw, 10) > 0 ? "block" : "none";
+    });
+  }
+  function dismissModeNotice() {
+    document.getElementById("modeNotice").style.display = "none";
+    return ksuExec('rm -f "' + MODE_NOTICE_FILE + '"');
+  }
+  document.getElementById("modeNoticeOk").addEventListener("click", dismissModeNotice);
+  document.getElementById("modeNoticeApps").addEventListener("click", function () {
+    dismissModeNotice();
+    switchTab("apps");
+    window.scrollTo(0, 0);
+  });
+
   (function init() {
     try {
       var stored = localStorage.getItem(LANG_KEY);
@@ -3793,7 +3835,7 @@
 
     perfMark("WebUI script started", now());
     var statusP = timed("status (post-fs-data.sh --status)", loadStatus());
-    Promise.all([statusP, timed("StrongBox check", loadStrongbox()), timed("app list mode", loadListMode()), timed("installed version", loadInstalledVersion())])
+    Promise.all([statusP, timed("StrongBox check", loadStrongbox()), timed("app list mode", loadListMode()), timed("mode notice", loadModeNotice()), timed("installed version", loadInstalledVersion())])
       .then(function () {
         perfMark("everything loaded", now());
         // after the page is up: the update check (only when switched on) and the addon's update prompt
