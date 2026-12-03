@@ -449,6 +449,9 @@
     .upd-prompt { border-color: var(--ok); }
     .upd-prompt-title { font-weight: 600; font-size: 15px; }
     .upd-prompt .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+    .rec-pair { margin-top: 10px; }
+    .rec-pair ul { margin: 4px 0 0; padding-left: 18px; }
+    .rec-pair li { font-size: 13px; color: var(--text-muted); margin: 2px 0; }
     .link-btn {
       align-self: flex-start;
       background: var(--accent);
@@ -891,6 +894,16 @@
             </div>
           </div>
         </div>
+        <!-- what the pair adds; the title says whether they already work together -->
+        <div class="rec-pair">
+          <div class="setting-title" id="recPairTitle" data-i18n="rec.pairOff" style="font-size:13px;">Installed together, they also:</div>
+          <ul>
+            <li data-i18n="rec.pair.1">A keybox you change in its WebUI is applied here right away</li>
+            <li data-i18n="rec.pair.2">Its Health tab checks that this module's manufacturer props match your keybox</li>
+            <li data-i18n="rec.pair.3">Each WebUI shows the other one's updates and can open it</li>
+          </ul>
+        </div>
+        <div class="setting-desc" style="margin-top:8px;" data-i18n="rec.optional">Optional: each module works on its own. Together is the ideal setup.</div>
         <div id="recOmkUiActions" style="display:none; margin-top:10px;">
           <button type="button" class="btn-chip primary" id="recOmkUiInstall" data-i18n="rec.install">Install</button>
         </div>
@@ -1278,6 +1291,13 @@
       "rec.title": "Recommended modules",
       "rec.omkui.desc": "WebUI for Oh My Keymint: targets, trust, device, filter and keyboxes. The recommended pair.",
       "rec.installed": "Installed {version}",
+      "rec.connected": "Connected {version}",
+      "rec.pairOn": "Working together:",
+      "rec.pairOff": "Installed together, they also:",
+      "rec.pair.1": "A keybox you change in its WebUI is applied here right away",
+      "rec.pair.2": "Its Health tab checks that this module's manufacturer props match your keybox",
+      "rec.pair.3": "Each WebUI shows the other one's updates and can open it",
+      "rec.optional": "Optional: each module works on its own. Together is the ideal setup.",
       "rec.pending": "Installed, reboot to finish",
       "rec.missing": "Not installed",
       "rec.install": "Install",
@@ -1566,6 +1586,13 @@
       "rec.title": "推荐模块",
       "rec.omkui.desc": "Oh My Keymint 的 WebUI：目标、信任、设备、过滤和 keybox。推荐搭配。",
       "rec.installed": "已安装 {version}",
+      "rec.connected": "已连接 {version}",
+      "rec.pairOn": "协同工作：",
+      "rec.pairOff": "一起安装时还能：",
+      "rec.pair.1": "在它的 WebUI 中更换的密钥库会立即在这里应用",
+      "rec.pair.2": "它的健康标签会检查本模块的制造商属性是否与你的密钥库一致",
+      "rec.pair.3": "两个 WebUI 会互相显示对方的更新，并可打开对方",
+      "rec.optional": "可选：每个模块都能单独使用。一起安装是最理想的搭配。",
       "rec.pending": "已安装，重启后完成",
       "rec.missing": "未安装",
       "rec.install": "安装",
@@ -3336,9 +3363,12 @@
       var pill = document.getElementById("recOmkUi");
       var actions = document.getElementById("recOmkUiActions");
       if (!pill || !actions) return;
+      // installed: "Connected" (the two work together)
+      var pairTitle = document.getElementById("recPairTitle");
+      if (pairTitle) { pairTitle.setAttribute("data-i18n", st === "missing" ? "rec.pairOff" : "rec.pairOn"); pairTitle.textContent = t(st === "missing" ? "rec.pairOff" : "rec.pairOn"); }
       if (st === "installed") {
         pill.className = "pill ok";
-        pill.textContent = "\uD83D\uDFE2 " + t("rec.installed", { version: ver || "?" });
+        pill.textContent = "\uD83D\uDD17 " + t("rec.connected", { version: ver || "?" });
         actions.style.display = "none";
       } else if (st === "pending") {
         pill.className = "pill ok";
