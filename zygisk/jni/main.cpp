@@ -192,11 +192,11 @@ static bool is_user_whitelisted(const char *proc_name) {
     return file_has_package(kExcludePath, proc_name);
 }
 
-// App list mode (WebUI Apps tab): "white" (default, also when the file is missing or unreadable) = the listed apps keep
-// their real manufacturer; "black" = every app keeps it except the listed ones.
+// App list mode (WebUI Apps tab): "black" (default, also when the file is missing or unreadable) = every app keeps its
+// real manufacturer except the listed ones; "white" = only the listed apps keep it.
 static bool is_blacklist_mode() {
     char mode[16] = {0};
-    return read_single_line(kModePath, mode, sizeof(mode)) && strcmp(mode, "black") == 0;
+    return !(read_single_line(kModePath, mode, sizeof(mode)) && strcmp(mode, "white") == 0);
 }
 
 static bool is_detector_package(const char *proc_name) {

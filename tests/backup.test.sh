@@ -31,5 +31,18 @@ L=$($B list)
 chk "Back up now: mode and settings too, summaries" 'echo "$L" | grep -q "^BK=mode|.*|black$" && echo "$L" | grep -q "^BK=conf|.*|debug1$"'
 for i in $(seq 1 25); do printf 'com.x.n%s\n' "$i" > "$EX"; $B save exclude force >/dev/null; done
 chk "only the newest 20 are kept" '[ "$(ls "$BK" | grep -c "^exclude\.")" = 20 ] && grep -qx com.x.n25 "$(ls -d "$BK"/exclude.* | sort | tail -n 1)"'
+# migrate-black: Blacklist becomes the default, once
+M="$T/rkp_mfr_auto.mode"; MK="$T/rkp_mfr_auto.mode_migrated"; NT="$T/rkp_mfr_auto.mode_notice"
+rm -f "$M" "$MK" "$NT"; printf 'com.wl.one\ncom.wl.two\n' > "$EX"; nb=$(ls "$BK" | wc -l)
+R=$($B migrate-black)
+chk "migrate: old whitelist (no mode file) switched to black" 'echo "$R" | grep -q "MIGRATE_RESULT=migrated" && [ "$(cat "$M")" = black ]'
+chk "migrate: list emptied, count in the notice" '[ ! -s "$EX" ] && [ "$(cat "$NT")" = 2 ] && echo "$R" | grep -q "MIGRATE_APPS=2"'
+chk "migrate: old list and mode backed up" 'grep -lx com.wl.two "$BK"/exclude.* >/dev/null && grep -lx white "$BK"/mode.* >/dev/null'
+printf 'white\n' > "$M"; printf 'com.mine\n' > "$EX"
+chk "migrate: only once, user's Whitelist choice kept" '$B migrate-black | grep -q "MIGRATE_RESULT=done" && [ "$(cat "$M")" = white ] && grep -qx com.mine "$EX"'
+rm -f "$M" "$MK" "$NT"; printf 'black\n' > "$M"
+chk "migrate: already black: list kept, no notice" '$B migrate-black | grep -q "MIGRATE_RESULT=already" && grep -qx com.mine "$EX" && [ ! -f "$NT" ] && [ -f "$MK" ]'
+rm -f "$M" "$MK" "$NT"
+chk "migrate: first install: black, no notice" '$B migrate-black first | grep -q "MIGRATE_RESULT=fresh" && [ "$(cat "$M")" = black ] && [ ! -f "$NT" ]'
 rm -rf "$T"
 [ "$fail" = 0 ] && echo "backup.sh: all passed" || { echo "backup.sh: FAILED"; exit 1; }

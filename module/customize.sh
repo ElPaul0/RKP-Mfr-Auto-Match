@@ -78,6 +78,19 @@ if [ ! -d "$LIVE_DIR" ] || [ "$MODPATH" = "$LIVE_DIR" ]; then
   IS_FIRST_INSTALL=1
 fi
 
+# Blacklist is the default app list mode now. One time only: switch whitelist users over (their old list is backed up,
+# the WebUI tells them why); after that a user who picks Whitelist again keeps it.
+if [ "$IS_FIRST_INSTALL" = "1" ]; then
+  MIG_OUT=$(call_script "$MODPATH/backup.sh" migrate-black first 2>/dev/null)
+else
+  MIG_OUT=$(call_script "$MODPATH/backup.sh" migrate-black 2>/dev/null)
+fi
+if printf '%s\n' "$MIG_OUT" | grep -q '^MIGRATE_RESULT=migrated'; then
+  ui_print "- App list switched to Blacklist mode (the new default): every app gets its real manufacturer,"
+  ui_print "  detector apps and Google's core apps stay spoofed. Your old whitelist was backed up;"
+  ui_print "  you can switch back in WebUI > Apps."
+fi
+
 CAN_HOT_INSTALL=0
 if [ "$IS_FIRST_INSTALL" = "0" ]; then
   if [ -f "$LIVE_DIR/zygisk/src.sha256" ] && [ -f "$MODPATH/zygisk/src.sha256" ]; then

@@ -6,6 +6,10 @@
 #   sh backup.sh now                   keep a copy of every file now (Back up now)
 #   sh backup.sh list                  BK=<kind>|<file>|<epoch>|<summary>, newest first
 #   sh backup.sh restore <file>        put a backup back; the current file is backed up first, so a restore can be undone
+#   sh backup.sh migrate-black [first] one time only (installer): Blacklist becomes the default list mode. A whitelist
+#                                      user is switched over: the old list and mode are backed up, the list is emptied
+#                                      (so the apps they had whitelisted still get their real manufacturer) and a notice
+#                                      for the WebUI is left. After that the user can pick Whitelist again; it is kept.
 # Kinds: exclude (the app list), mode (whitelist / blacklist), conf (settings: debug log).
 # Prints BK_RESULT=ok|same|recent|nofile|badname|missing|failed.
 ADB="${RKP_TEST_ADB:-/data/adb}"
@@ -52,7 +56,7 @@ save() {
 summary() {
   case "$1" in
     exclude) echo "$(grep -cE '^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$' "$2" 2>/dev/null)" ;;
-    mode)    [ "$(head -n 1 "$2" 2>/dev/null)" = black ] && echo black || echo white ;;
+    mode)    [ "$(head -n 1 "$2" 2>/dev/null)" = white ] && echo white || echo black ;;
     conf)    grep -q '^DEBUG_LOG=1' "$2" 2>/dev/null && echo debug1 || echo debug0 ;;
   esac
 }
@@ -76,6 +80,28 @@ case "$1" in
     cp "$BK/$name" "$f.restore.tmp" && chmod 0644 "$f.restore.tmp" && mv -f "$f.restore.tmp" "$f" || { rm -f "$f.restore.tmp"; echo "BK_RESULT=failed"; exit 0; }
     echo "BK_RESULT=ok"
     echo "BK_KIND=$k" ;;
-  *) echo "usage: backup.sh save <exclude|mode|conf> [force] | now | list | restore <file>"; exit 1 ;;
+  migrate-black)
+    MARK="$ADB/rkp_mfr_auto.mode_migrated"; MODE_F="$ADB/rkp_mfr_auto.mode"; EX_F="$ADB/rkp_mfr_auto.exclude"
+    NOTE="$ADB/rkp_mfr_auto.mode_notice"
+    if [ -f "$MARK" ]; then echo "MIGRATE_RESULT=done"; exit 0; fi
+    cur=$(head -n 1 "$MODE_F" 2>/dev/null)
+    if [ "$2" = first ] || [ "$cur" = black ]; then
+      printf 'black\n' > "$MODE_F" && chmod 0644 "$MODE_F" 2>/dev/null
+      touch "$MARK"; [ "$2" = first ] && echo "MIGRATE_RESULT=fresh" || echo "MIGRATE_RESULT=already"; exit 0
+    fi
+    # whitelist (an old build wrote "white", or no file = the old default): keep a copy of both, then switch
+    [ -f "$MODE_F" ] || printf 'white\n' > "$MODE_F"
+    save mode force >/dev/null
+    apps=0
+    if [ -f "$EX_F" ]; then
+      apps=$(grep -cE '^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$' "$EX_F" 2>/dev/null)
+      save exclude force >/dev/null   # (save uses $n itself: the count lives in $apps)
+      : > "$EX_F"; chmod 0644 "$EX_F" 2>/dev/null
+    fi
+    printf 'black\n' > "$MODE_F" && chmod 0644 "$MODE_F" 2>/dev/null
+    printf '%s\n' "${apps:-0}" > "$NOTE"; chmod 0644 "$NOTE" 2>/dev/null
+    touch "$MARK"
+    echo "MIGRATE_RESULT=migrated"; echo "MIGRATE_APPS=${apps:-0}" ;;
+  *) echo "usage: backup.sh save <exclude|mode|conf> [force] | now | list | restore <file> | migrate-black [first]"; exit 1 ;;
 esac
 exit 0
