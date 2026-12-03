@@ -2828,12 +2828,24 @@
   }
   function progCountdown(secs) { tw.count = { end: performance.now() + secs * 1000, dur: secs * 1000 }; twKick(); }
   // live output: follows new lines with a smooth scroll while you are at the bottom; left alone when you scrolled up
+  // It keeps following until you scroll it yourself (touch or wheel): up stops following, back to the bottom follows
+  // again. Our own smooth scroll does not count, so a burst of lines (the installer's banner) cannot make it stop.
+  var cliFollow = { on: true, hand: false, t: 0 };
+  (function () {
+    var c = document.getElementById("updProgCli");
+    function handOn() { cliFollow.hand = true; clearTimeout(cliFollow.t); }
+    function handOff() { clearTimeout(cliFollow.t); cliFollow.t = setTimeout(function () { cliFollow.hand = false; }, 800); }
+    c.addEventListener("touchstart", handOn, { passive: true });
+    c.addEventListener("touchend", handOff, { passive: true });
+    c.addEventListener("wheel", function () { handOn(); handOff(); }, { passive: true });
+    c.addEventListener("scroll", function () { if (cliFollow.hand) cliFollow.on = c.scrollTop + c.clientHeight >= c.scrollHeight - 24; }, { passive: true });
+  })();
   function progCli(text) {
     var c = document.getElementById("updProgCli"), txt = text || "";
+    if (!txt) cliFollow.on = true;   // a new run starts following again
     if (c.textContent === txt) return;
-    var atEnd = c.scrollTop + c.clientHeight >= c.scrollHeight - 24;
     c.textContent = txt;
-    if (atEnd) { try { c.scrollTo({ top: c.scrollHeight, behavior: LESS_MOTION ? "auto" : "smooth" }); } catch (e) { c.scrollTop = c.scrollHeight; } }
+    if (cliFollow.on) { try { c.scrollTo({ top: c.scrollHeight, behavior: LESS_MOTION ? "auto" : "smooth" }); } catch (e) { c.scrollTop = c.scrollHeight; } }
   }
   function progPct() { return tw.shown; }
   // Connection trouble (no internet, timeouts, GitHub server errors) is not a bug: it only asks to try again. Anything else
