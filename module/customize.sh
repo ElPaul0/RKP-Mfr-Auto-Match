@@ -6,7 +6,7 @@ set_perm "$MODPATH/post-fs-data.sh" 0 0 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
 set_perm "$MODPATH/backup.sh" 0 0 0755
 # Any install brings the module up to date: drop the "update available" note on the module card.
-rm -f /data/adb/rkp_mfr_auto.update.note 2>/dev/null
+rm -f /data/adb/rkp_mfr_auto.update.note /data/adb/rkp_mfr_auto.update_cache.json 2>/dev/null
 
 # Run a module script with the KernelSU BusyBox when it is available, so
 # install-time and boot-time behaviour match across root managers.
@@ -104,6 +104,7 @@ if [ "$CAN_HOT_INSTALL" = "1" ]; then
   # The health check (Action button) was removed: drop the copy an earlier hot install left, or the button stays.
   rm -f "$LIVE_DIR/action.sh"
   [ -f "$MODPATH/backup.sh" ] && cp -f "$MODPATH/backup.sh" "$LIVE_DIR/backup.sh" && chmod 0755 "$LIVE_DIR/backup.sh"
+  [ -f "$MODPATH/crosswebui.sh" ] && cp -f "$MODPATH/crosswebui.sh" "$LIVE_DIR/crosswebui.sh"
   [ -f "$MODPATH/zygisk/src.sha256" ] && cp -f "$MODPATH/zygisk/src.sha256" "$LIVE_DIR/zygisk/src.sha256"
   chmod 0755 "$LIVE_DIR/post-fs-data.sh" "$LIVE_DIR/service.sh"
   # Our own HTTPS downloader (scripts use it for every GitHub download; stock Android has no curl or wget).

@@ -445,6 +445,10 @@
       background: var(--warn-soft);
     }
 
+    /* update prompts at the top of Home */
+    .upd-prompt { border-color: var(--ok); }
+    .upd-prompt-title { font-weight: 600; font-size: 15px; }
+    .upd-prompt .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
     .link-btn {
       align-self: flex-start;
       background: var(--accent);
@@ -823,6 +827,7 @@
 
     <!-- HOME TAB -->
     <section id="tab-home" class="tab-panel active">
+      <div id="updPrompts"></div>
       <div id="statusBanner" class="status-banner info">
         <div>
           <div id="statusTitle" class="status-title" data-i18n="status.checkingTitle">Checking keybox...</div>
@@ -1026,7 +1031,17 @@
 
       <div class="card" id="updCard">
         <div class="card-title" data-i18n="upd.title">Updates</div>
-        <div class="setting-desc" data-i18n="upd.desc">Checks GitHub only when you press the button. Pick a channel from the dropdown: Release (default, full releases only), Pre-release, or Canary (the newest build of the main branch, may be broken).</div>
+        <div class="setting-desc" data-i18n="upd.desc">Checks GitHub when you press the button, or when the WebUI opens if you switch that on below. Pick a channel from the dropdown: Release (default, full releases only), Pre-release, or Canary (the newest build of the main branch, may be broken).</div>
+        <div class="setting-row" style="margin-top:12px;">
+          <div>
+            <div class="setting-title" data-i18n="upd.auto.title">Check for updates when the WebUI opens</div>
+            <div class="setting-desc" data-i18n="upd.auto.desc">Off by default. In the background, for the channel below, at most every 6 hours (GitHub allows only 60 checks an hour per network). A new version shows up at the top of Home.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="updAutoToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
         <div class="kv-row" style="margin-top:12px;">
           <span class="kv-key" data-i18n="upd.channel">Channel</span>
           <select id="updChannelSel" class="sort-select" style="flex:0 1 190px;" aria-label="Update channel">
@@ -1301,7 +1316,20 @@
       "prog.showOutput": "Show update output",
       "btn.closeWin": "Close",
       "upd.title": "Updates",
-      "upd.desc": "Checks GitHub only when you press the button. Pick a channel from the dropdown: Release (default, full releases only), Pre-release, or Canary (the newest build of the main branch, may be broken).",
+      "upd.desc": "Checks GitHub when you press the button, or when the WebUI opens if you switch that on below. Pick a channel from the dropdown: Release (default, full releases only), Pre-release, or Canary (the newest build of the main branch, may be broken).",
+      "upd.auto.title": "Check for updates when the WebUI opens",
+      "upd.auto.desc": "Off by default. In the background, for the channel below, at most every 6 hours (GitHub allows only 60 checks an hour per network). A new version shows up at the top of Home.",
+      "upd.auto.onToast": "Updates are checked when the WebUI opens.",
+      "upd.auto.offToast": "Updates are checked only when you press the button.",
+      "prompt.self": "\u2B06\uFE0F Update {tag} ({ch}) is available",
+      "prompt.update": "Update",
+      "prompt.updateAgain": "Tap again to update",
+      "prompt.later": "Later",
+      "prompt.news": "What's new",
+      "prompt.cross": "\u2B06\uFE0F {name} {tag} ({ch}) is available",
+      "prompt.crossHint": "It updates from its own WebUI.",
+      "prompt.open": "Open its WebUI",
+      "prompt.openFailed": "Couldn't open the {name} WebUI here. Open it from your manager's module list.",
       "upd.channel": "Channel",
       "upd.avail": "available",
       "upd.ch.release": "Release",
@@ -1576,7 +1604,20 @@
       "prog.showOutput": "查看更新输出",
       "btn.closeWin": "关闭",
       "upd.title": "更新",
-      "upd.desc": "仅在你点击按钮时才会查询 GitHub。选择通道：正式版（默认，只含正式版本）、预发布，或 Canary（main 分支的最新构建，可能有问题）。",
+      "upd.desc": "在你点击按钮时查询 GitHub；若在下方开启，也会在打开 WebUI 时查询。选择通道：正式版（默认，只含正式版本）、预发布，或 Canary（main 分支的最新构建，可能有问题）。",
+      "upd.auto.title": "打开 WebUI 时检查更新",
+      "upd.auto.desc": "默认关闭。在后台按下方通道检查，最多每 6 小时一次（GitHub 每个网络每小时只允许 60 次查询）。有新版本时显示在首页顶部。",
+      "upd.auto.onToast": "打开 WebUI 时会检查更新。",
+      "upd.auto.offToast": "只在你点击按钮时检查更新。",
+      "prompt.self": "\u2B06\uFE0F 更新 {tag}（{ch}）可用",
+      "prompt.update": "更新",
+      "prompt.updateAgain": "再点一次以更新",
+      "prompt.later": "稍后",
+      "prompt.news": "更新内容",
+      "prompt.cross": "\u2B06\uFE0F {name} {tag}（{ch}）可用",
+      "prompt.crossHint": "请在它自己的 WebUI 中更新。",
+      "prompt.open": "打开它的 WebUI",
+      "prompt.openFailed": "无法在此打开 {name} 的 WebUI。请从管理器的模块列表中打开。",
       "upd.channel": "通道",
       "upd.avail": "有更新",
       "upd.ch.release": "正式版",
@@ -2657,6 +2698,7 @@
       ib.style.display = "none";
     }
     document.getElementById("updCheckBtn").disabled = updBusy;
+    renderPrompts();
   }
   function loadInstalledVersion() {
     return ksuExec('sed -n "s/^version=//p;s/^versionCode=/code=/p" /data/adb/modules/rkp_mfr_auto/module.prop').then(function (res) {
@@ -2684,10 +2726,11 @@
     var note = sl && sl.newer ? "\u2B06\uFE0F Update: " + String(sl.tag).replace(/[^A-Za-z0-9._+-]/g, "") + " (" + CH[updChannel()] + ")" : "";
     return ksuExec((note ? "printf '%s\\n' '" + note + "' > \"" + UPD_NOTE_FILE + "\"" : "rm -f \"" + UPD_NOTE_FILE + "\"") + "; " + runScriptCmd("--refresh-desc") + " >/dev/null 2>&1");
   }
-  function checkUpdate() {
+  function checkUpdate(quiet) {
+    quiet = quiet === true;
     if (updBusy) return;
     updBusy = true; renderUpdate();
-    showToast(t("upd.checking"));
+    if (!quiet) showToast(t("upd.checking"));
     var list = null;
     ghGet(UPD_API + "?per_page=30").then(function (l) {
       list = l;
@@ -2707,19 +2750,123 @@
       updLatest = { release: mk(pickRelease(list, true)), pre: mk(pickRelease(list, false)), canary: canary };
       updBusy = false; renderUpdate();
       writeUpdNote();
+      saveUpdCache();
+      renderPrompts();
+      if (quiet) return;
       var sl = updLatest[updChannel()];
       if (sl.none) showToast(t("upd.none." + updChannel()));
       else showToast(sl.newer ? t("upd.newer", { tag: sl.tag }) : sl.comparable ? t("upd.current." + updChannel()) : t("upd.unknown", { tag: sl.tag }));
     }).catch(function (e) {
       updBusy = false; renderUpdate();
-      showToast(t("upd.checkFailed", { why: (e && e.message) || "?" }), 0, "UPD-08");
+      if (!quiet) showToast(t("upd.checkFailed", { why: (e && e.message) || "?" }), 0, "UPD-08");
     });
   }
+  // ---- Update check when the WebUI opens (switch in Settings > Updates, off unless switched on), and the update prompts
+  // at the top of Home. The last answer from GitHub is kept and reused for AUTO_GAP while this version is installed, so
+  // opening the WebUI often does not use up GitHub's 60 requests an hour. "Later" hides a prompt until a newer version
+  // comes (one line each in LATER_FILE: "self|<channel>|<tag>" or "x|<module>|<tag>").
+  var AUTO_FILE = "/data/adb/rkp_mfr_auto.update_autocheck";
+  var CACHE_FILE = "/data/adb/rkp_mfr_auto.update_cache.json";
+  var LATER_FILE = "/data/adb/rkp_mfr_auto.update_later";
+  var AUTO_GAP = 6 * 3600 * 1000;
+  var updAuto = false, updLater = [], crossUpd = null;
+  // The companion module (OMK WebUI addon). Its WebUI writes this note when it finds a newer version on its chosen
+  // channel (any install of it removes the note). While linked to the OhMyKeymint card its WebUI opens from that card.
+  var ADDON = { id: "omk_control", ids: "omk_control oh_my_keymint", name: "OMK WebUI addon", note: "/data/adb/omk_control/self_update.note", repo: "https://github.com/Najip/OhMyKeymint-webui-addon" };
+  var CROSS_SH = "/data/adb/modules/rkp_mfr_auto/crosswebui.sh";
+  var CROSS_OUT = "/data/adb/rkp_mfr_auto.cross";
+  function b64utf8(str) { return btoa(unescape(encodeURIComponent(str))); }
+  function saveUpdCache() {
+    if (!updLatest) return;
+    var c = JSON.stringify({ t: Date.now(), v: updInstalled.version, latest: updLatest });
+    ksuExec("echo '" + b64utf8(c) + "' | base64 -d > " + CACHE_FILE);
+  }
+  function loadUpdPrefs() {
+    return ksuExec("cat " + AUTO_FILE + " 2>/dev/null; echo '@@CACHE'; cat " + CACHE_FILE + " 2>/dev/null; echo '@@LATER'; cat " + LATER_FILE + " 2>/dev/null; true").then(function (res) {
+      var u = String(res.stdout || "").replace(/\r/g, ""), i = u.indexOf("@@CACHE"), j = u.indexOf("@@LATER");
+      updAuto = u.slice(0, Math.max(0, i)).trim() === "1";
+      document.getElementById("updAutoToggle").checked = updAuto;
+      var cache = null;
+      try { cache = JSON.parse(u.slice(i + 7, j).trim() || "null"); } catch (e) { cache = null; }
+      updLater = u.slice(j + 7).split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+      if (!updAuto) return;
+      if (cache && cache.latest && cache.v === updInstalled.version && Date.now() - (cache.t || 0) < AUTO_GAP) {
+        updLatest = cache.latest; renderUpdate(); renderPrompts();
+      } else checkUpdate(true);
+    });
+  }
+  // Whether the app showing this page can open the addon's WebUI, and the addon's note (crosswebui.sh). Started in the
+  // background (dumpsys can take a moment, and the manager waits for each command), then read when it is done.
+  function loadCross() {
+    var tries = 0;
+    function read() {
+      return ksuExec("cat " + CROSS_OUT + " 2>/dev/null").then(function (res) {
+        var out = String(res.stdout || "").replace(/\r/g, "");
+        if (out.indexOf("@@END") < 0) { if (++tries < 10) return new Promise(function (r) { setTimeout(r, 500); }).then(read); return; }
+        var kv = {};
+        out.split("\n").forEach(function (l) { var k = l.indexOf("="); if (k > 0) kv[l.slice(0, k)] = l.slice(k + 1); });
+        var m = /:\s*(\S+)\s*\(([^)]+)\)/.exec(kv.NOTE || "");
+        crossUpd = kv.HOST && kv.OPEN && m && m[1] !== kv.VER ? { open: kv.OPEN, tag: m[1], ch: m[2] } : null;
+        renderPrompts();
+      });
+    }
+    return ksuExec("rm -f " + CROSS_OUT + "; ( sh " + CROSS_SH + " probe " + ADDON.id + " " + ADDON.note + " " + ADDON.ids + " > " + CROSS_OUT + ".tmp 2>/dev/null; echo @@END >> " + CROSS_OUT + ".tmp; mv " + CROSS_OUT + ".tmp " + CROSS_OUT + " ) </dev/null >/dev/null 2>&1 &")
+      .then(function () { return new Promise(function (r) { setTimeout(r, 400); }); }).then(read);
+  }
+  function putOff(key) {
+    var base = key.split("|").slice(0, -1).join("|");
+    updLater = updLater.filter(function (x) { return x.split("|").slice(0, -1).join("|") !== base; }).concat(key);
+    renderPrompts();
+    return ksuExec("printf '%s\\n' " + updLater.map(function (x) { return "'" + x.replace(/'/g, "") + "'"; }).join(" ") + " > " + LATER_FILE);
+  }
+  function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function promptCard(title, hint, mainLabel, onMain, key, url) {
+    var card = document.createElement("div");
+    card.className = "card upd-prompt";
+    card.innerHTML = '<div class="upd-prompt-title">' + esc(title) + "</div>" + (hint ? '<div class="setting-desc">' + esc(hint) + "</div>" : "") +
+      '<div class="row"><button type="button" class="btn-chip primary" data-a="main">' + esc(mainLabel) + '</button><button type="button" class="btn-chip" data-a="later">' +
+      esc(t("prompt.later")) + '</button><button type="button" class="btn-chip" data-a="news">' + esc(t("prompt.news")) + "</button></div>";
+    card.querySelector('[data-a="main"]').addEventListener("click", function () { onMain(this); });
+    card.querySelector('[data-a="later"]').addEventListener("click", function () { putOff(key); });
+    card.querySelector('[data-a="news"]').addEventListener("click", function () { openExternalUrl(url); });
+    return card;
+  }
+  var CH_NAME = { release: "Release", pre: "Pre-release", canary: "Canary" };
+  function renderPrompts() {
+    var box = document.getElementById("updPrompts");
+    if (!box) return;
+    box.innerHTML = "";
+    var ch = updChannel(), sl = updLatest && updLatest[ch];
+    if (sl && sl.newer && sl.zip && !updBusy && sl.tag !== updInstalled.version) {
+      var key = "self|" + ch + "|" + sl.tag;
+      if (updLater.indexOf(key) < 0) box.appendChild(promptCard(t("prompt.self", { tag: sl.tag, ch: CH_NAME[ch] }), "", t("prompt.update"), function (btn) {
+        // tap twice, like the update button in Settings
+        if (!btn.dataset.armed) {
+          btn.dataset.armed = "1"; btn.textContent = t("prompt.updateAgain");
+          setTimeout(function () { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = t("prompt.update"); } }, 4000);
+          return;
+        }
+        installUpdate(sl);
+      }, key, sl.url));
+    }
+    var c = crossUpd;
+    if (c) {
+      var xkey = "x|" + ADDON.id + "|" + c.tag;
+      var news = ADDON.repo + "/releases/tag/" + (c.ch === "Canary" ? "canary" : encodeURIComponent(c.tag));
+      if (updLater.indexOf(xkey) < 0) box.appendChild(promptCard(t("prompt.cross", { name: ADDON.name, tag: c.tag, ch: c.ch }), t("prompt.crossHint"), t("prompt.open"), function () {
+        ksuExec("sh " + CROSS_SH + " open " + c.open + " '" + ADDON.name + "'").then(function (res) {
+          var out = String(res.stdout || "");
+          if (!/^OPENED/m.test(out)) showToast(t("prompt.openFailed", { name: ADDON.name }) + " (" + (out || res.stderr || "?").replace(/^FAILED /, "").trim() + ")", 0, "UPD-09");
+        });
+      }, xkey, news));
+    }
+  }
+
   // After a hot update the manager keeps showing its cached copy of the module. Closing the manager app lets it read the
   // new one when it is opened again, so a short countdown (cancellable) closes it. Only a known root manager is ever
   // closed; for anything else the WebUI just closes itself.
   var CLOSE_SECS = 8;
-  var MANAGER_PKGS = ["me.weishu.kernelsu", "com.rifsxd.ksunext", "com.sukisu.ultra", "me.bmax.apatch", "com.topjohnwu.magisk", "com.dergoogler.mmrl.wx", "com.dergoogler.mmrl", "io.github.a13e300.ksuwebui"];
+  var MANAGER_PKGS = ["me.weishu.kernelsu", "com.rifsxd.ksunext", "com.sukisu.nova", "com.sukisu.ultra", "com.resukisu.resukisu", "me.bmax.apatch", "com.topjohnwu.magisk", "com.dergoogler.mmrl.wx", "com.dergoogler.mmrl", "io.github.a13e300.ksuwebui"];
   var closeTimer = null;
   var closeLeft = 0;
   function closeButtons(on) {
@@ -2737,7 +2884,9 @@
     return ksuExec("dumpsys window 2>/dev/null | grep -m1 mCurrentFocus").then(function (res) {
       var m = /([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)\//.exec(String(res.stdout || ""));
       var pkg = m ? m[1] : "";
-      if (pkg && MANAGER_PKGS.indexOf(pkg) >= 0) return ksuExec("am force-stop " + pkg);
+      // a known root manager, or any app whose screen in front is a WebUI screen (a fork with another package name)
+      var webuiApp = /\/[A-Za-z0-9_.$]*webui[A-Za-z0-9_.$]*/i.test(String(res.stdout || ""));
+      if (pkg && (MANAGER_PKGS.indexOf(pkg) >= 0 || webuiApp)) return ksuExec("am force-stop " + pkg);
       try {
         if (window.ksu && typeof window.ksu.exit === "function") window.ksu.exit();
         else window.close();
@@ -3439,6 +3588,16 @@
     try { localStorage.setItem(UPD_KEY, this.value); } catch (e2) {}
     renderUpdate();
     writeUpdNote();
+    renderPrompts();
+  });
+  document.getElementById("updAutoToggle").addEventListener("change", function () {
+    var on = this.checked, el = this;
+    ksuExec(on ? "echo 1 > " + AUTO_FILE : "rm -f " + AUTO_FILE).then(function (res) {
+      if (res.errno !== 0) { el.checked = !on; showToast(t("upd.checkFailed", { why: res.stderr || "?" })); return; }
+      updAuto = on;
+      showToast(t(on ? "upd.auto.onToast" : "upd.auto.offToast"));
+      if (on && !updLatest) checkUpdate(true);
+    });
   });
   document.getElementById("updCheckBtn").addEventListener("click", checkUpdate);
   document.getElementById("updRebootBtn").addEventListener("click", rebootTap);
@@ -3617,7 +3776,11 @@
     perfMark("WebUI script started", now());
     var statusP = timed("status (post-fs-data.sh --status)", loadStatus());
     Promise.all([statusP, timed("StrongBox check", loadStrongbox()), timed("app list mode", loadListMode()), timed("installed version", loadInstalledVersion())])
-      .then(function () { perfMark("everything loaded", now()); });
+      .then(function () {
+        perfMark("everything loaded", now());
+        // after the page is up: the update check (only when switched on) and the addon's update prompt
+        return timed("update check / prompts", loadUpdPrefs().then(loadCross));
+      });
     refineLangFromSystem();
   })();
 })();

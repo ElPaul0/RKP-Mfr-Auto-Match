@@ -9,7 +9,7 @@ Still stuck? Turn on the debug log (Settings > Debug Logging), reboot, do what w
 | Codes | Area |
 | --- | --- |
 | [RKP-01 to RKP-06](#rkp-01) | Status banner on Home |
-| [UPD-01 to UPD-08](#upd-01) | Updating this module (Settings > Updates) |
+| [UPD-01 to UPD-09](#upd-01) | Updating this module (Settings > Updates) |
 | [ADD-01 to ADD-08](#add-01) | Installing the Oh My Keymint WebUI addon (Home > Recommended modules) |
 | [SET-01 to SET-06](#set-01) | Saving settings, the app list, Hot Apply and backups |
 | [LOG-01 to LOG-03](#log-01) | Debug log and Report Issue |
@@ -68,6 +68,9 @@ Opens: [Remote Key Provisioning](https://source.android.com/docs/core/ota/modula
 
 ### UPD-08
 **Could not check GitHub for updates.** No internet, or GitHub's API limit was reached (60 checks per hour per network without a login). Wait a while and check again.
+
+### UPD-09
+**Could not open the OMK WebUI addon from the update prompt.** The button only shows when the app in front is a WebUI screen (KernelSU and its forks, APatch, MMRL, WebUI X, KsuWebUI), and it asks that same app to open the other module. Some apps or versions refuse that. Open the addon from your manager's module list (or the OhMyKeymint card while it is linked there) and update it there.
 
 ## Installing the WebUI addon (ADD)
 
