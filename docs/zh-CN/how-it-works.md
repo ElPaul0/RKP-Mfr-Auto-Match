@@ -8,6 +8,7 @@
 - **Pixel 相机**：仅当真实 Pixel 相机（`com.google.android.GoogleCamera`）安装在真正的 Google Pixel 或基于 Pixel 的 ROM 上时，才恢复原始厂商（`Build.MANUFACTURER` + native 属性），以避免崩溃。GCam 移植版和 OEM 相机不做处理。
 - **用户白名单应用**：在 WebUI **应用** 页开启的应用（保存在 `/data/adb/rkp_mfr_auto.exclude`）会通过隐蔽的 Java `Build.MANUFACTURER` 恢复，并立即调用 `DLCLOSE_MODULE_LIBRARY`，因此 `/proc/self/maps` 中不会残留常驻的 PLT hook 或 `.so` 映射。
 - **黑名单模式**（WebUI **应用** 页，默认是白名单）：应用列表顶部的开关会反转列表含义。黑名单模式下，除了你开启的应用（仍看到伪装后的厂商）以外，所有应用都会恢复其真实厂商。模式保存在 `/data/adb/rkp_mfr_auto.mode`。部分包是写死的，列表无法改变它们：检测器应用和 Google 核心包（Play 服务、Play 商店、GSF）始终看到伪装值，Pixel 相机仍由其专属修复处理。该模式需要更新后的 Zygisk 库，更新后请重启一次。
+- **Root 管理器**：KernelSU、KernelSU Next、SukiSU Ultra、ReSukiSU / BakaSU、APatch、Magisk、Kitsune Mask、MMRL、WebUI X 和 KsuWebUI 始终恢复其真实厂商（隐蔽 Java 恢复后立即卸载），两种列表模式下都是如此，且没有开关，因此管理器自己的设备信息会显示手机的真实厂商。改了包名的分支不在其中：请在 **应用** 页中开启。这属于 Zygisk 库的改动，带来它的更新之后需重启一次。
 - **检测器应用**：Duck Detector、Key Attestation、Momo 等已知检测器会在自身进程内拿到 keybox 厂商（`Build.MANUFACTURER` 和 `Build.MANUFACTURER_FOR_ATTESTATION`），随后立即卸载，因此即使全局认证 ID 属性跟随 OMK，它们的 RKP 厂商检查仍会看到一致的值。
 - 在 KSU / APatch / Magisk 模块页面更新描述，显示检测到的密钥库模块、Zygisk 后端和 RKP 状态。
 

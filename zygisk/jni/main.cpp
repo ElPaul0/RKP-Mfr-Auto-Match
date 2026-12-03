@@ -37,6 +37,23 @@ constexpr const char *kDetectorPackages[] = {
     "com.zhenxi.hunter",
 };
 
+// Root managers and WebUI hosts always keep the real manufacturer (no toggle): they never need the spoofed value,
+// and the manager's own "Device model" line should show the phone as it is. Forks with a changed package name are
+// not covered; those can be turned on in the Apps tab like any other app.
+constexpr const char *kManagerPackages[] = {
+    "me.weishu.kernelsu",           // KernelSU
+    "com.rifsxd.ksunext",           // KernelSU Next
+    "com.sukisu.nova",              // SukiSU Ultra
+    "com.sukisu.ultra",             // SukiSU Ultra (older builds)
+    "com.resukisu.resukisu",        // ReSukiSU / BakaSU
+    "me.bmax.apatch",               // APatch
+    "com.topjohnwu.magisk",         // Magisk
+    "io.github.huskydg.magisk",     // Kitsune Mask
+    "com.dergoogler.mmrl",          // MMRL
+    "com.dergoogler.mmrl.wx",       // WebUI X
+    "io.github.a13e300.ksuwebui",   // KsuWebUI
+};
+
 // Action returned by companion:
 // 0 = do nothing (dlclose immediately)
 // 1 = stealth Java Build.MANUFACTURER set + dlclose (zero maps left behind)
@@ -190,6 +207,14 @@ static bool is_detector_package(const char *proc_name) {
     return false;
 }
 
+static bool is_manager_package(const char *proc_name) {
+    if (!proc_name || proc_name[0] == '\0') return false;
+    for (const char *pkg : kManagerPackages) {
+        if (pkg_matches(proc_name, pkg)) return true;
+    }
+    return false;
+}
+
 static bool read_single_line(const char *path, char *out, size_t out_sz) {
     FILE *fp = fopen(path, "r");
     if (!fp) return false;
@@ -270,6 +295,8 @@ static void companion_handler(int fd) {
     // is_wl = "this app gets its real manufacturer back". Whitelist mode: the listed apps. Blacklist mode: all apps
     // except the listed ones, the detector apps, Pixel Camera and Google's core packages.
     bool is_wl = is_blacklist_mode() ? (!listed && !is_detector && !is_cam && !is_hardcoded_package(proc_name)) : listed;
+    // root managers: always the real manufacturer, whatever the list or its mode says
+    if (is_manager_package(proc_name)) is_wl = true;
 
     if (stock_global) {
         // Stock global mode: ro.product.manufacturer stays stock globally so DenyList/banking
