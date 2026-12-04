@@ -1952,11 +1952,13 @@
   // code: an error code (UPD-03, RKP-02, ...). The toast then says "Tap for help (CODE)", stays longer, and a tap opens the
   // help for that code (see helpUrl).
   var toastCode = "";
+  // One toast only: the manager's own system toast (ksu.toast) when it has one. The page's toast is the fallback for
+  // managers without it; only that one can be tapped, so with the system toast the code is shown in the text instead.
   function showToast(msg, ms, code) {
-    if (code) msg = msg + " \u00B7 " + t("err.tapHelp", { code: code });
     if (typeof window.ksu !== "undefined" && typeof window.ksu.toast === "function") {
-      try { window.ksu.toast(msg); } catch (e) {}
+      try { window.ksu.toast(msg + (code ? " (" + code + ")" : "")); return; } catch (e) {}
     }
+    if (code) msg = msg + " \u00B7 " + t("err.tapHelp", { code: code });
     var el = document.getElementById("toast");
     el.textContent = msg;
     toastCode = code || "";
