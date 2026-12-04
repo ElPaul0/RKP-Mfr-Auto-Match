@@ -381,6 +381,9 @@
     .pill.ok { background: var(--ok-soft); color: var(--ok); }
     .pill.warn { background: var(--warn-soft); color: var(--warn); }
     .pill.info { background: var(--info-soft); color: var(--text-muted); }
+    .pill.bad { background: rgba(198, 40, 40, 0.14); color: var(--bad); }
+    .rec-note { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--info-soft); }
+    .rec-note.warn { background: var(--warn-soft); }
 
     .app-list {
       display: flex;
@@ -902,8 +905,10 @@
           </ul>
         </div>
         <div class="setting-desc" style="margin-top:8px;" data-i18n="rec.optional">Optional: each module works on its own. Together is the ideal setup.</div>
+        <div id="recOmkUiNote" class="setting-desc rec-note" style="display:none;"></div>
+        <!-- a plain button, not a highlighted one: the addon is a suggestion, this module works without it -->
         <div id="recOmkUiActions" style="display:none; margin-top:10px;">
-          <button type="button" class="btn-chip primary" id="recOmkUiInstall" data-i18n="rec.install">Install</button>
+          <button type="button" class="btn-chip" id="recOmkUiInstall" data-i18n="rec.install">Install</button>
         </div>
       </div>
 
@@ -1302,7 +1307,14 @@
       "rec.pair.3": "Each WebUI shows the other one's updates and can open it",
       "rec.optional": "Optional: each module works on its own. Together is the ideal setup.",
       "rec.pending": "Installed, reboot to finish",
-      "rec.missing": "Not installed",
+      "rec.missing": "Optional \u00B7 not installed",
+      "rec.off": "Installed, switched off {version}",
+      "rec.offNote": "The OMK WebUI addon is installed but switched off in your module manager. Switch it on there and reboot to connect it again.",
+      "rec.error": "Not working {version}",
+      "rec.err.fork": "This OMK WebUI addon is not the original by Najip (another update source). Install the original to connect them.",
+      "rec.err.files": "The OMK WebUI addon is missing its WebUI files. Install it again.",
+      "rec.err.notrun": "The OMK WebUI addon is switched on but did not run at this boot. Reboot; if it stays like this, open its WebUI to see why.",
+      "rec.reinstall": "Install again",
       "rec.install": "Install",
       "rec.installing": "Downloading and installing...",
       "rec.done": "Installed. Close and reopen the manager, then pull down on the Modules page to refresh",
@@ -1602,7 +1614,14 @@
       "rec.pair.3": "两个 WebUI 会互相显示对方的更新，并可打开对方",
       "rec.optional": "可选：每个模块都能单独使用。一起安装是最理想的搭配。",
       "rec.pending": "已安装，重启后完成",
-      "rec.missing": "未安装",
+      "rec.missing": "可选 \u00B7 未安装",
+      "rec.off": "已安装，已停用 {version}",
+      "rec.offNote": "OMK WebUI 插件已安装，但在模块管理器中被停用。请在管理器中启用并重启以重新连接。",
+      "rec.error": "未正常工作 {version}",
+      "rec.err.fork": "此 OMK WebUI 插件不是 Najip 的原版（更新来源不同）。请安装原版以连接二者。",
+      "rec.err.files": "OMK WebUI 插件缺少 WebUI 文件。请重新安装。",
+      "rec.err.notrun": "OMK WebUI 插件已启用，但本次开机没有运行。请重启；如果仍然如此，请打开它的 WebUI 查看原因。",
+      "rec.reinstall": "重新安装",
       "rec.install": "安装",
       "rec.installing": "正在下载并安装……",
       "rec.done": "已安装。请关闭并重新打开管理器，然后在模块页下拉刷新",
@@ -3360,35 +3379,59 @@
     });
   });
 
-  // Recommended pair: the OMK WebUI addon. Green when installed, yellow when not.
+  // Recommended pair: the OMK WebUI addon. Five states:
+  //   installed  switched on and it ran at this boot (its boot script stamps this boot's id) -> "Connected" (green)
+  //   off        switched off in the module manager -> "Installed, switched off" (grey), with how to switch it on
+  //   pending    just installed, reboot to finish
+  //   error      switched on but not working: fork (not Najip's addon: another update source) | files (its WebUI is
+  //              missing) | notrun (it did not run at this boot) -> red with the reason; fork and files can be installed
+  //              again from here
+  //   missing    not installed -> a quiet grey "optional" pill, what the pair adds and a plain Install button
   function loadRecommended() {
     var cmd = 'L=/data/adb/modules/omk_control; P=/data/adb/modules_update/omk_control; ' +
-      'if [ -f "$P/module.prop" ]; then echo "pending|$(sed -n "s/^version=//p" "$P/module.prop" | head -n 1)"; ' +
-      'elif [ -f "$L/module.prop" ] && [ ! -f "$L/remove" ]; then echo "installed|$(sed -n "s/^version=//p" "$L/module.prop" | head -n 1)"; ' +
-      'else echo "missing|"; fi';
+      'ver() { sed -n "s/^version=//p" "$1/module.prop" | head -n 1; }; ' +
+      'if [ -f "$P/module.prop" ]; then echo "pending|$(ver "$P")|"; ' +
+      'elif [ -f "$L/module.prop" ] && [ ! -f "$L/remove" ]; then ' +
+      '  if [ -f "$L/disable" ]; then echo "off|$(ver "$L")|"; else ' +
+      '    e=""; case "$(sed -n "s/^updateJson=//p" "$L/module.prop" | head -n 1 | tr "A-Z" "a-z")" in ' +
+      '      https://raw.githubusercontent.com/najip/ohmykeymint-webui-addon/*) ;; *) e=fork ;; esac; ' +
+      '    [ -z "$e" ] && [ ! -f "$L/webroot/index.html" ] && e=files; ' +
+      '    if [ -z "$e" ]; then b=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null); ' +
+      '      s=$(sed -n "s/^#boot=//p" /data/adb/omk_control/boot_modules.txt 2>/dev/null | head -n 1); ' +
+      '      [ -n "$b" ] && [ "$s" != "$b" ] && e=notrun; fi; ' +
+      '    if [ -n "$e" ]; then echo "error|$(ver "$L")|$e"; else echo "installed|$(ver "$L")|"; fi; ' +
+      '  fi; ' +
+      'else echo "missing||"; fi';
     return ksuExec(cmd).then(function (res) {
       var parts = String(res.stdout || "").trim().split("|");
       var st = parts[0] || "missing";
-      var ver = (parts[1] || "").trim();
+      var ver = (parts[1] || "").trim() || "?";
+      var err = st === "error" ? ((parts[2] || "").trim() || "notrun") : "";
       var pill = document.getElementById("recOmkUi");
       var actions = document.getElementById("recOmkUiActions");
+      var note = document.getElementById("recOmkUiNote");
       if (!pill || !actions) return;
-      // installed: "Connected" (the two work together)
       var pairTitle = document.getElementById("recPairTitle");
-      if (pairTitle) { pairTitle.setAttribute("data-i18n", st === "missing" ? "rec.pairOff" : "rec.pairOn"); pairTitle.textContent = t(st === "missing" ? "rec.pairOff" : "rec.pairOn"); }
-      if (st === "installed") {
-        pill.className = "pill ok";
-        pill.textContent = "\uD83D\uDD17 " + t("rec.connected", { version: ver || "?" });
-        actions.style.display = "none";
-      } else if (st === "pending") {
-        pill.className = "pill ok";
-        pill.textContent = "\uD83D\uDFE2 " + t("rec.pending");
-        actions.style.display = "none";
-      } else {
-        pill.className = "pill warn";
-        pill.textContent = "\uD83D\uDFE1 " + t("rec.missing");
-        actions.style.display = "";
+      var pk = st === "installed" ? "rec.pairOn" : "rec.pairOff";
+      if (pairTitle) { pairTitle.setAttribute("data-i18n", pk); pairTitle.textContent = t(pk); }
+      var look = {
+        installed: ["ok", "🔗 " + t("rec.connected", { version: ver })],
+        pending: ["ok", "🟢 " + t("rec.pending")],
+        off: ["info", "⏸️ " + t("rec.off", { version: ver })],
+        error: ["bad", "⚠️ " + t("rec.error", { version: ver })]
+      }[st] || ["info", t("rec.missing")];
+      pill.className = "pill " + look[0];
+      pill.textContent = look[1];
+      if (note) {
+        var nk = st === "off" ? "rec.offNote" : err ? "rec.err." + err : "";
+        note.style.display = nk ? "" : "none";
+        note.className = "setting-desc rec-note" + (err ? " warn" : "");
+        note.textContent = nk ? t(nk) : "";
       }
+      var canInstall = st === "missing" || err === "fork" || err === "files";
+      actions.style.display = canInstall ? "" : "none";
+      var btn = document.getElementById("recOmkUiInstall");
+      if (btn) { var bk = st === "missing" ? "rec.install" : "rec.reinstall"; btn.setAttribute("data-i18n", bk); btn.textContent = t(bk); }
     });
   }
 
