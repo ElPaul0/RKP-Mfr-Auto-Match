@@ -231,9 +231,17 @@ static bool read_single_line(const char *path, char *out, size_t out_sz) {
 // - Google's core packages keep the spoofed value (the same as in the default mode); a restored value would break them.
 // - Pixel Camera stays with its own fixer (is_camera_package, only filled on a real Pixel / Pixel based ROM). On any other
 //   device it is left alone as before, instead of being swept up by "every app except the listed ones".
+// Google's core apps must keep the keybox manufacturer: Play Integrity compares what they see with the keybox, and
+// given the real manufacturer back ("every app except the listed ones"), integrity drops to BASIC. Play services names
+// most of its processes with a dot (com.google.android.gms.unstable is Play Integrity / DroidGuard, also .persistent,
+// .ui, ...), not only with a colon, so these are matched with both. pkg_matches (colon only) missed gms.unstable.
+static bool pkg_or_subprocess(const char *proc_name, const char *pkg) {
+    size_t n = strlen(pkg);
+    return strncmp(proc_name, pkg, n) == 0 && (proc_name[n] == '\0' || proc_name[n] == ':' || proc_name[n] == '.');
+}
 static bool is_hardcoded_package(const char *proc_name) {
-    return pkg_matches(proc_name, "com.google.android.gms") || pkg_matches(proc_name, "com.google.android.gsf") ||
-           pkg_matches(proc_name, "com.android.vending") || pkg_matches(proc_name, "com.google.android.GoogleCamera");
+    return pkg_or_subprocess(proc_name, "com.google.android.gms") || pkg_or_subprocess(proc_name, "com.google.android.gsf") ||
+           pkg_or_subprocess(proc_name, "com.android.vending") || pkg_matches(proc_name, "com.google.android.GoogleCamera");
 }
 
 static void append_debug_log(const char *proc_name, const CompanionReply &reply, bool stock_global, bool is_cam, bool is_wl) {
