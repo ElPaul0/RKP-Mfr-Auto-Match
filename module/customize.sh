@@ -174,12 +174,18 @@ esac
 has_module() {
   { [ -f "/data/adb/modules/$1/module.prop" ] && [ ! -f "/data/adb/modules/$1/remove" ]; } || [ -f "/data/adb/modules_update/$1/module.prop" ]
 }
-if has_module oh_my_keymint; then
+# switched off in the module manager: installed, but it does not run (so the pair is not connected)
+is_off() { [ -f "/data/adb/modules/$1/disable" ] && [ ! -f "/data/adb/modules_update/$1/module.prop" ]; }
+if has_module oh_my_keymint && is_off oh_my_keymint; then
+  ui_print "- ⏸️ Oh My Keymint is installed but switched off in your module manager"
+elif has_module oh_my_keymint; then
   ui_print "- 🟢 Oh My Keymint is installed"
 else
   ui_print "- 🟡 Optional: the original Oh My Keymint by qwq233 (James Clef): https://github.com/qwq233/OhMyKeymint/releases/latest"
 fi
-if has_module omk_control; then
+if has_module omk_control && is_off omk_control; then
+  ui_print "- ⏸️ OhMyKeymint-webui-addon is installed but switched off (switch it on in your module manager to connect them)"
+elif has_module omk_control; then
   ui_print "- 🟢 OhMyKeymint-webui-addon is installed (WebUI for Oh My Keymint)"
 else
   ui_print "- 🟡 Optional: OhMyKeymint-webui-addon, a WebUI for Oh My Keymint: https://github.com/Najip/OhMyKeymint-webui-addon/releases/latest"
