@@ -1045,21 +1045,6 @@
         </div>
       </div>
 
-      <!-- Off by default: Google's core apps are treated like any other app, as before v0.4.1 -->
-      <div class="card">
-        <div class="card-title" data-i18n="settings.googleCard">Google apps</div>
-        <div class="setting-row">
-          <div>
-            <div class="setting-title" data-i18n="settings.google.title">Keep Google apps on the keybox manufacturer</div>
-            <div class="setting-desc" data-i18n="settings.google.desc">Blacklist mode only. Off (default): Play services, Play Store and Google Services Framework are treated like any other app. On: they always keep the keybox manufacturer, whatever the app list says. Apps pick it up when they next start; no reboot needed.</div>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="googleKeepToggle" />
-            <span class="slider"></span>
-          </label>
-        </div>
-      </div>
-
       <div class="card" id="updCard">
         <div class="card-title" data-i18n="upd.title">Updates</div>
         <div class="setting-desc" data-i18n="upd.desc">Checks GitHub when you press the button, or when the WebUI opens if you switch that on below. Pick a channel from the dropdown: Release (default, full releases only), Pre-release, or Canary (the newest build of the main branch, may be broken).</div>
@@ -1237,8 +1222,6 @@
   var CAM_AUTO_PATH = "/data/adb/rkp_mfr_auto.cam_auto";
   var camPkgs = {};
   var MODE_PATH = "/data/adb/rkp_mfr_auto.mode";
-  // Settings > Google apps: exists = on (the Zygisk part checks it when an app starts)
-  var GOOGLE_KEEP_PATH = "/data/adb/rkp_mfr_auto.google_keep";
   // ---- Backups (module/backup.sh): made before each change of the app list, the list mode and the settings file.
   var BACKUP_SH = "/data/adb/modules/rkp_mfr_auto/backup.sh";
   function bkSave(kind) { return 'sh "' + BACKUP_SH + '" save ' + kind + " >/dev/null 2>&1; "; }
@@ -1281,7 +1264,7 @@
       "apps.mode.white": "Whitelist",
       "apps.mode.black": "Blacklist",
       "apps.mode.descWhite": "Whitelist: the apps you turn on keep their real manufacturer. Every other app sees the spoofed one.",
-      "apps.mode.descBlack": "Blacklist (default): every app keeps its real manufacturer, except the apps you turn on, which keep seeing the spoofed one. Detector apps always see the spoofed one and Pixel Camera stays with its own fixer. Google apps are like any other app, unless you switch on Settings > Google apps.",
+      "apps.mode.descBlack": "Blacklist (default): every app keeps its real manufacturer, except the apps you turn on, which keep seeing the spoofed one. Detector apps and Google's core apps (Play services with its Play Integrity process, Play Store, GSF) always see the spoofed one, so Play Integrity matches the keybox; Pixel Camera stays with its own fixer.",
       "apps.cardTitle.black": "App Blacklist (Kept Spoofed)",
       "apps.desc.black": "Turn on an app to keep it spoofed; every other app gets its real manufacturer. Apps you turned on stay in the list even after you uninstall them, and apply again when you reinstall them. Changes apply on next app restart (no reboot required).",
       "apps.restartHint.black": "Change a blacklist toggle to enable.",
@@ -1289,7 +1272,7 @@
       "toast.modeWhite": "Whitelist mode. Apps pick it up when they next start. No reboot required.",
       "toast.modeBlack": "Blacklist mode. Apps pick it up when they next start. No reboot required.",
       "modeNotice.title": "Switched to Blacklist mode",
-      "modeNotice.body": "Blacklist is now the default: every app gets its real manufacturer, so apps that broke with the spoofed one just work. Detector apps and Pixel Camera are handled as before. Prefer Whitelist? Switch back any time in Apps.",
+      "modeNotice.body": "Blacklist is now the default: every app gets its real manufacturer, so apps that broke with the spoofed one just work. Detector apps, Google's core apps and Pixel Camera are handled as before. Prefer Whitelist? Switch back any time in Apps.",
       "modeNotice.list": "Your old whitelist was saved in Settings > Backups.",
       "modeNotice.open": "Open Apps",
       "modeNotice.ok": "Got it",
@@ -1497,12 +1480,6 @@
       "settings.stock.desc": "Off by default. Turn this on if a DenyList/Unmount banking or UPI app breaks when global manufacturer is modified. Keeps global manufacturer stock and uses stealth Zygisk spoofing on non-whitelisted apps instead (requires reboot).",
       "settings.debugCard": "Debug Logging",
       "settings.debug.title": "Enable debug log",
-      "settings.googleCard": "Google apps",
-      "settings.google.title": "Keep Google apps on the keybox manufacturer",
-      "settings.google.desc": "Blacklist mode only. Off (default): Play services, Play Store and Google Services Framework are treated like any other app. On: they always keep the keybox manufacturer, whatever the app list says. Apps pick it up when they next start; no reboot needed.",
-      "toast.googleOn": "Google apps keep the keybox manufacturer. They pick it up when they next start.",
-      "toast.googleOff": "Google apps are treated like any other app. They pick it up when they next start.",
-      "toast.googleFailed": "Could not save the Google apps setting.",
       "settings.debug.desc": "Logs the detected keystore module, Zygisk backend, keybox and prop state, package listing diagnostics, and per-app Zygisk actions to /data/adb/rkp_mfr_auto.log. Off by default. Found a problem? Turn it on, reboot, do what went wrong again, tap Capture Snapshot, then Report Issue: it opens a pre-filled GitHub issue. Please report there, not in chats.",
       "log.empty": "Debug log is empty.",
       "settings.langCard": "Language",
@@ -1594,7 +1571,7 @@
       "apps.mode.white": "白名单",
       "apps.mode.black": "黑名单",
       "apps.mode.descWhite": "白名单：开启的应用保留其真实厂商，其他应用看到伪装后的厂商。",
-      "apps.mode.descBlack": "黑名单（默认）：除了开启的应用（仍看到伪装后的厂商）以外，所有应用都保留其真实厂商。检测类应用始终看到伪装后的厂商，Pixel Camera 仍由其专属修复处理。Google 应用与其他应用一样处理，除非在 设置 > Google 应用 中开启。",
+      "apps.mode.descBlack": "黑名单（默认）：除了开启的应用（仍看到伪装后的厂商）以外，所有应用都保留其真实厂商。检测类应用和 Google 核心应用（Play 服务及其 Play Integrity 进程、Play 商店、GSF）始终看到伪装后的厂商，使 Play Integrity 与 keybox 一致；Pixel Camera 仍由其专属修复处理。",
       "apps.cardTitle.black": "应用黑名单（保持伪装）",
       "apps.desc.black": "开启某个应用即可让它保持伪装；其他所有应用都会得到真实厂商。已开启的应用即使被卸载也会保留在列表中，重新安装后再次生效。更改在应用下次启动时生效（无需重启）。",
       "apps.restartHint.black": "修改黑名单开关后即可点击。",
@@ -1602,7 +1579,7 @@
       "toast.modeWhite": "白名单模式。应用下次启动时生效，无需重启设备。",
       "toast.modeBlack": "黑名单模式。应用下次启动时生效，无需重启设备。",
       "modeNotice.title": "已切换为黑名单模式",
-      "modeNotice.body": "黑名单现为默认模式：所有应用都会得到真实厂商，因伪装厂商而出问题的应用可以正常使用。检测类应用和 Pixel Camera 的处理方式不变。想用白名单？随时可在「应用」中切换回去。",
+      "modeNotice.body": "黑名单现为默认模式：所有应用都会得到真实厂商，因伪装厂商而出问题的应用可以正常使用。检测类应用、Google 核心应用和 Pixel Camera 的处理方式不变。想用白名单？随时可在「应用」中切换回去。",
       "modeNotice.list": "你原来的白名单已保存在「设置 > 备份」中。",
       "modeNotice.open": "打开应用",
       "modeNotice.ok": "知道了",
@@ -1810,12 +1787,6 @@
       "settings.stock.desc": "默认关闭。若修改全局厂商会导致处于 DenyList/卸载状态的应用（银行、UPI）异常，请开启此项。全局厂商保持原始值，改为对非白名单应用使用隐蔽的 Zygisk 伪装（需要重启）。",
       "settings.debugCard": "调试日志",
       "settings.debug.title": "启用调试日志",
-      "settings.googleCard": "Google 应用",
-      "settings.google.title": "让 Google 应用保持 keybox 厂商",
-      "settings.google.desc": "仅黑名单模式。关闭（默认）：Play 服务、Play 商店和 Google 服务框架与其他应用一样处理。开启：无论应用列表如何，它们始终保持 keybox 厂商。应用下次启动时生效，无需重启。",
-      "toast.googleOn": "Google 应用将保持 keybox 厂商，下次启动时生效。",
-      "toast.googleOff": "Google 应用将与其他应用一样处理，下次启动时生效。",
-      "toast.googleFailed": "无法保存 Google 应用设置。",
       "settings.debug.desc": "将检测到的密钥库模块、Zygisk 后端、密钥库与属性状态、应用列表诊断信息以及每个应用的 Zygisk 行为记录到 /data/adb/rkp_mfr_auto.log。默认关闭。遇到问题？开启后重启，重现问题，点“抓取快照”，再点“反馈问题”：会打开预填的 GitHub 问题页面。请在那里反馈，不要在聊天中发送。",
       "log.empty": "调试日志为空。",
       "settings.langCard": "语言",
@@ -3647,25 +3618,6 @@
   document.getElementById("rebootNowBtn").addEventListener("click", function () {
     showToast(t("toast.rebooting"));
     ksuExec("svc power reboot || reboot");
-  });
-
-  function loadGoogleKeep() {
-    return ksuExec('[ -f "' + GOOGLE_KEEP_PATH + '" ] && echo 1 || echo 0').then(function (res) {
-      document.getElementById("googleKeepToggle").checked = String(res.stdout || "").trim() === "1";
-    });
-  }
-  loadGoogleKeep();
-  document.getElementById("googleKeepToggle").addEventListener("change", function (e) {
-    var el = e.target, on = el.checked;
-    el.disabled = true;
-    var cmd = on ? ': > "' + GOOGLE_KEEP_PATH + '" && chmod 0644 "' + GOOGLE_KEEP_PATH + '"' : 'rm -f "' + GOOGLE_KEEP_PATH + '"';
-    // judged by the file, not the exit code (some managers report a failure although the change is made)
-    ksuExec(cmd + '; [ -f "' + GOOGLE_KEEP_PATH + '" ] && echo ON || echo OFF').then(function (res) {
-      var isOn = /ON/.test(String(res.stdout || ""));
-      el.disabled = false;
-      el.checked = isOn;
-      showToast(isOn === on ? t(on ? "toast.googleOn" : "toast.googleOff") : t("toast.googleFailed"));
-    });
   });
 
   document.getElementById("debugLogToggle").addEventListener("change", function (e) {

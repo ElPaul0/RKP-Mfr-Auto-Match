@@ -20,8 +20,6 @@ constexpr const char *kConfPath = "/data/adb/rkp_mfr_auto.conf";
 constexpr const char *kExcludePath = "/data/adb/rkp_mfr_auto.exclude";
 constexpr const char *kModePath = "/data/adb/rkp_mfr_auto.mode";
 constexpr const char *kCamAutoPath = "/data/adb/rkp_mfr_auto.cam_auto";
-// Settings switch "Keep Google apps on the keybox manufacturer" (off by default): exists = on.
-constexpr const char *kGoogleKeepPath = "/data/adb/rkp_mfr_auto.google_keep";
 constexpr const char *kDebugLogPath = "/data/adb/rkp_mfr_auto.log";
 constexpr off_t kMaxLogBytes = 256 * 1024;
 
@@ -229,22 +227,27 @@ static bool read_single_line(const char *path, char *out, size_t out_sz) {
     return ok;
 }
 
-// Hardcoded in blacklist mode, so the list can never change what happens to it: Pixel Camera stays with its own fixer
+// Hardcoded in blacklist mode, so the list can never change what happens to it (Google's core apps: is_google_core):
+// Pixel Camera stays with its own fixer
 // (is_camera_package, only filled on a real Pixel / Pixel based ROM). On any other device it is left alone as before,
 // instead of being swept up by "every app except the listed ones".
 static bool is_hardcoded_package(const char *proc_name) {
     return pkg_matches(proc_name, "com.google.android.GoogleCamera");
 }
 
-// Google's core apps: Play services (with its Play Integrity / DroidGuard process, which is named
-// com.google.android.gms.unstable, not gms:unstable), Google Services Framework and Play Store.
-// By default they are treated like any other app (as before v0.4.1). Only with the Settings switch on do they always
-// keep the keybox manufacturer in blacklist mode, whatever the app list says.
-static bool is_google_core(const char *proc_name) {
-    return pkg_matches(proc_name, "com.google.android.gms") || pkg_matches(proc_name, "com.google.android.gms.unstable") ||
-           pkg_matches(proc_name, "com.google.android.gsf") || pkg_matches(proc_name, "com.android.vending");
+// Google's core apps always keep the keybox manufacturer in blacklist mode, whatever the app list says. Play Integrity
+// compares what they see with the keybox: given the real manufacturer back ("every app except the listed ones"),
+// integrity drops to BASIC. In whitelist mode they are untouched unless listed, which has the same effect.
+// Play services names most of its processes with a dot (com.google.android.gms.unstable is Play Integrity / DroidGuard,
+// also .persistent, .ui, ...), not only with a colon, so the package is matched with both here.
+static bool pkg_or_subprocess(const char *proc_name, const char *pkg) {
+    size_t n = strlen(pkg);
+    return strncmp(proc_name, pkg, n) == 0 && (proc_name[n] == '\0' || proc_name[n] == ':' || proc_name[n] == '.');
 }
-static bool google_keep_on() { return access(kGoogleKeepPath, F_OK) == 0; }
+static bool is_google_core(const char *proc_name) {
+    return pkg_or_subprocess(proc_name, "com.google.android.gms") || pkg_or_subprocess(proc_name, "com.google.android.gsf") ||
+           pkg_or_subprocess(proc_name, "com.android.vending");
+}
 
 static void append_debug_log(const char *proc_name, const CompanionReply &reply, bool stock_global, bool is_cam, bool is_wl) {
     struct stat st{};
@@ -303,9 +306,8 @@ static void companion_handler(int fd) {
     bool listed = is_user_whitelisted(proc_name);
     bool is_detector = is_detector_package(proc_name);
     // is_wl = "this app gets its real manufacturer back". Whitelist mode: the listed apps. Blacklist mode: all apps
-    // except the listed ones, the detector apps, Pixel Camera, and Google's core packages when the Settings switch is on.
-    bool google_keep = is_google_core(proc_name) && google_keep_on();
-    bool is_wl = is_blacklist_mode() ? (!listed && !is_detector && !is_cam && !is_hardcoded_package(proc_name) && !google_keep) : listed;
+    // except the listed ones, the detector apps, Pixel Camera and Google's core apps (they must match the keybox).
+    bool is_wl = is_blacklist_mode() ? (!listed && !is_detector && !is_cam && !is_hardcoded_package(proc_name) && !is_google_core(proc_name)) : listed;
     // root managers: always the real manufacturer, whatever the list or its mode says
     if (is_manager_package(proc_name)) is_wl = true;
 
