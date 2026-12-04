@@ -196,18 +196,22 @@ jobs:
             echo "commit: ${GITHUB_SHA}"
           } > /tmp/canary_notes.md
 
-          # One release per build (tag vX.Y.Z-canary-<commit>), so its date is the time of this deploy and no tag has to
-          # be moved or reused: with "immutable releases" turned on, a tag name can never be used a second time.
-          gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
-          gh release create "$TAG" "$ZIP" \
+          # One release per build, so its date is the time of this deploy and no tag has to be moved or reused: with
+          # "immutable releases" turned on, a tag name can never be used a second time, not even after its release is
+          # deleted. The release tag therefore carries the run number (vX.Y.Z-canary-<commit>-b<run>), so building the
+          # same commit again (Run workflow twice) never hits a name that is already taken. The zip name and module.prop
+          # keep vX.Y.Z-canary-<commit>: that and the versionCode below are what the WebUI's canary check reads, and it
+          # only needs "-canary-" in the tag. An existing release is never deleted before the new one exists.
+          REL_TAG="${TAG}-b${GITHUB_RUN_NUMBER}"
+          gh release create "$REL_TAG" "$ZIP" \
             --prerelease --latest=false \
             --target "${GITHUB_SHA}" \
-            --title "RKP Manufacturer Auto-Match canary ${TAG}" \
+            --title "RKP Manufacturer Auto-Match canary ${TAG} (build ${GITHUB_RUN_NUMBER})" \
             --notes-file /tmp/canary_notes.md
 
           # Only after the new one exists: delete the older canary releases (and their tags when the repository allows it).
           gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' \
-            | grep -E -- '-canary-|^canary$' | grep -vxF "$TAG" \
+            | grep -E -- '-canary-|^canary$' | grep -vxF "$REL_TAG" \
             | while read -r OLD; do
                 gh release delete "$OLD" --yes --cleanup-tag >/dev/null 2>&1 \
                   || gh release delete "$OLD" --yes >/dev/null 2>&1 \
