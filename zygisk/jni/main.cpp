@@ -231,9 +231,17 @@ static bool read_single_line(const char *path, char *out, size_t out_sz) {
 // - Google's core packages keep the spoofed value (the same as in the default mode); a restored value would break them.
 // - Pixel Camera stays with its own fixer (is_camera_package, only filled on a real Pixel / Pixel based ROM). On any other
 //   device it is left alone as before, instead of being swept up by "every app except the listed ones".
+// Google's core apps must keep the keybox manufacturer: Play Integrity compares what they see with the keybox, and
+// given the real manufacturer back ("every app except the listed ones"), integrity drops to BASIC. Play services names
+// most of its processes with a dot (com.google.android.gms.unstable is Play Integrity / DroidGuard, also .persistent,
+// .ui, ...), not only with a colon, so these are matched with both. pkg_matches (colon only) missed gms.unstable.
+static bool pkg_or_subprocess(const char *proc_name, const char *pkg) {
+    size_t n = strlen(pkg);
+    return strncmp(proc_name, pkg, n) == 0 && (proc_name[n] == '\0' || proc_name[n] == ':' || proc_name[n] == '.');
+}
 static bool is_hardcoded_package(const char *proc_name) {
-    return pkg_matches(proc_name, "com.google.android.gms") || pkg_matches(proc_name, "com.google.android.gsf") ||
-           pkg_matches(proc_name, "com.android.vending") || pkg_matches(proc_name, "com.google.android.GoogleCamera");
+    return pkg_or_subprocess(proc_name, "com.google.android.gms") || pkg_or_subprocess(proc_name, "com.google.android.gsf") ||
+           pkg_or_subprocess(proc_name, "com.android.vending") || pkg_matches(proc_name, "com.google.android.GoogleCamera");
 }
 
 static void append_debug_log(const char *proc_name, const CompanionReply &reply, bool stock_global, bool is_cam, bool is_wl) {
@@ -292,9 +300,9 @@ static void companion_handler(int fd) {
     bool is_cam = is_camera_package(proc_name);
     bool listed = is_user_whitelisted(proc_name);
     bool is_detector = is_detector_package(proc_name);
-    // is_wl = "this app gets its real manufacturer back". Whitelist mode: the listed apps. Blacklist mode: all apps
-    // except the listed ones, the detector apps, Pixel Camera and Google's core packages.
-    bool is_wl = is_blacklist_mode() ? (!listed && !is_detector && !is_cam && !is_hardcoded_package(proc_name)) : listed;
+    // is_wl = "this app gets its real manufacturer back". Whitelist mode: the listed apps (excluding detector apps).
+    // Blacklist mode: all apps except the listed ones, the detector apps, Pixel Camera and Google's core packages.
+    bool is_wl = is_blacklist_mode() ? (!listed && !is_detector && !is_cam && !is_hardcoded_package(proc_name)) : (listed && !is_detector);
     // root managers: always the real manufacturer, whatever the list or its mode says
     if (is_manager_package(proc_name)) is_wl = true;
 

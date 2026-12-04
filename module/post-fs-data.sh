@@ -428,9 +428,16 @@ valid_mfr() {
 # IDs requested by keystore2 (taken from ro.product.*_for_attestation) against
 # config.toml [device], so this value must follow OMK instead of the keybox.
 omk_attest_manufacturer() {
-  cfg="/data/misc/keystore/omk/config.toml"
-  [ -f "$cfg" ] || return 1
+  cfg=""
+  for p in /data/misc/keystore/omk/config.toml /data/adb/omk/config.toml; do
+    if [ -f "$p" ]; then
+      cfg="$p"
+      break
+    fi
+  done
+  [ -n "$cfg" ] || return 1
   awk '
+    { sub(/\r$/, "") }
     /^[ \t]*\[[ \t]*device[ \t]*\][ \t]*(#.*)?$/ { d = 1; next }
     /^[ \t]*\[/ { d = 0 }
     d && /^[ \t]*manufacturer[ \t]*=/ {
@@ -711,6 +718,8 @@ EOF
     OhMyKeymint)
       try_keybox "/data/misc/keystore/omk/keybox.xml" "$owner_disp" "$choose"
       try_keybox "/data/adb/omk/keybox.xml" "$owner_disp" "$choose"
+      try_keybox "/data/misc/keystore/omk/keybox_strongbox.xml" "$owner_disp" "$choose"
+      try_keybox "/data/adb/omk/keybox_strongbox.xml" "$owner_disp" "$choose"
       ;;
   esac
 }
@@ -774,8 +783,12 @@ if [ -n "$MFR" ]; then
     "Oh My Keymint"*|"OhMyKeymint"*)
       OMK_ATTEST_MFR=$(omk_attest_manufacturer)
       if [ -n "$OMK_ATTEST_MFR" ]; then
-        ATTEST_MFR="$OMK_ATTEST_MFR"
-        dlog "omk: attestation ID manufacturer=$OMK_ATTEST_MFR from config.toml (keybox map[3]=$MFR)"
+        if valid_mfr "$OMK_ATTEST_MFR"; then
+          ATTEST_MFR="$OMK_ATTEST_MFR"
+          dlog "omk: attestation ID manufacturer=$OMK_ATTEST_MFR from config.toml (keybox map[3]=$MFR)"
+        else
+          dlog "omk: rejected unsafe manufacturer in config.toml"
+        fi
       fi
       ;;
   esac
