@@ -1,0 +1,176 @@
+#!/bin/sh
+# Fixture tests for the phones that keep their own ro.product.manufacturer (STOCK_GLOBAL_MFR, decided by
+# needs_stock_global in post-fs-data.sh from the phone model, never by the user).
+# A made-up phone under a temp folder: post-fs-data.sh is copied in with its /data and /dev paths pointed there, and
+# getprop / resetprop are stand-ins that keep the props in files, so every prop write can be seen.
+# Why: a vendor part that reads ro.product.manufacturer (the camera service of a Meizu 20) is not an app, so no app
+# list can give it the stock value back. Issue #14.
+cd "$(dirname "$0")/.."
+fail=0
+chk() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+
+CONF="$T/data/adb/rkp_mfr_auto.conf"
+MOD="$T/data/adb/modules/rkp_mfr_auto"
+S="$MOD/post-fs-data.sh"
+CALLS="$T/calls.log"
+
+phone() {  # phone MAKER MODEL [DEVICE]: a fresh phone, Zygisk Next, Oh My Keymint with an RKP keybox whose map[3] is Google
+  MK="${1:-meizu}"; MD="${2:-MEIZU 20}"; DV="${3:-meizu20}"
+  rm -rf "$T/data" "$T/dev" "$T/props" "$T/bin" "$CALLS"
+  mkdir -p "$T/data/adb/modules/oh_my_keymint" "$T/data/adb/modules/zygisksu" "$MOD" "$T/data/adb/ksu/bin" \
+    "$T/data/misc/keystore/omk" "$T/dev" "$T/props" "$T/bin"
+  printf 'id=oh_my_keymint\nname=Oh My Keymint\nversion=v1\n' > "$T/data/adb/modules/oh_my_keymint/module.prop"
+  printf 'id=zygisksu\nname=Zygisk Next\nversion=v1\n' > "$T/data/adb/modules/zygisksu/module.prop"
+  printf 'id=rkp_mfr_auto\nname=RKP-Mfr-Auto-Match\nversion=v1\ndescription=x\n' > "$MOD/module.prop"
+  sed -e "s#/data/#$T/data/#g" -e "s#/dev/\\.rkp#$T/dev/.rkp#g" module/post-fs-data.sh > "$S"
+  # the first certificate carries the RKP extension: its OID, then a CBOR map {1: "x", 3: "Google"}
+  b64=$( { head -c 200 /dev/zero | tr '\0' 'A'
+           printf '\006\012\053\006\001\004\001\326\171\002\001\036\004\014\242\001\141\170\003\146Google'
+           head -c 300 /dev/zero | tr '\0' 'B'; } | base64 | tr -d '\n')
+  {
+    echo '<?xml version="1.0"?>'
+    echo '<AndroidAttestation><NumberOfKeyboxes>1</NumberOfKeyboxes><Keybox DeviceID="x">'
+    echo '<Key algorithm="ecdsa"><PrivateKey format="pem">-----BEGIN PRIVATE KEY-----'
+    echo 'AAAA'
+    echo '-----END PRIVATE KEY-----</PrivateKey><CertificateChain><NumberOfCertificates>1</NumberOfCertificates>'
+    echo '<Certificate format="pem">-----BEGIN CERTIFICATE-----'
+    printf '%s\n' "$b64" | fold -w 64
+    echo '-----END CERTIFICATE-----</Certificate>'
+    echo '</CertificateChain></Key></Keybox></AndroidAttestation>'
+  } > "$T/data/misc/keystore/omk/keybox.xml"
+  for p in ro.product.manufacturer ro.product.vendor.manufacturer ro.product.system.manufacturer ro.product.brand; do
+    printf '%s\n' "$MK" > "$T/props/$p"
+  done
+  for p in ro.product.model ro.product.vendor.model; do printf '%s\n' "$MD" > "$T/props/$p"; done
+  for p in ro.product.device ro.product.vendor.device ro.product.name; do printf '%s\n' "$DV" > "$T/props/$p"; done
+  echo 1 > "$T/props/sys.boot_completed"
+  printf '#!/bin/sh\ncat "%s/props/$1" 2>/dev/null\nexit 0\n' "$T" > "$T/bin/getprop"
+  # resetprop -n NAME VALUE: remember the call and set the prop
+  printf '#!/bin/sh\necho "resetprop $*" >> "%s"\n[ "$1" = "-n" ] && [ -n "$3" ] && printf "%%s\\n" "$3" > "%s/props/$2"\nexit 0\n' "$CALLS" "$T" > "$T/data/adb/ksu/bin/resetprop"
+  for f in pm cmd am dumpsys; do printf '#!/bin/sh\nexit 0\n' > "$T/bin/$f"; done
+  for f in pidof magisk; do printf '#!/bin/sh\nexit 1\n' > "$T/bin/$f"; done
+  chmod 755 "$T/bin/"* "$T/data/adb/ksu/bin/resetprop"
+}
+run() { PATH="$T/bin:$PATH" sh "$S" "$@" 2>/dev/null; }
+prop() { cat "$T/props/$1" 2>/dev/null; }
+wrote() { grep -q "^resetprop -n $1 " "$CALLS" 2>/dev/null; }
+desc() { sed -n 's/^description=//p' "$MOD/module.prop"; }
+
+# --- the fixture itself
+phone Xiaomi "2407FPN8EG" degas
+chk "fixture: the keybox is read as RKP, manufacturer Google" 'run --status | grep -qx "RKP_MFR=Google"'
+
+# --- any other phone: as before
+phone Xiaomi "2407FPN8EG" degas
+run
+chk "other phone: ro.product.manufacturer is set to the keybox's manufacturer" '[ "$(prop ro.product.manufacturer)" = Google ]'
+chk "other phone: manufacturer_for_attestation is set" '[ "$(prop ro.product.manufacturer_for_attestation)" = Google ]'
+chk "other phone: the vendor prop is left alone" '[ "$(prop ro.product.vendor.manufacturer)" = Xiaomi ]'
+chk "other phone: status says STOCK_GLOBAL_MFR=0" 'run --status | grep -qx "STOCK_GLOBAL_MFR=0"'
+chk "other phone: nothing about it on the module card" 'case "$(desc)" in *"Active"*"RKP: Google"*) ! desc | grep -q "stock" ;; *) false ;; esac'
+chk "other phone: nothing about it in the boot log" '! grep -q "kept stock" "$MOD/last.log"'
+chk "other phone: no settings file is made" '[ ! -e "$CONF" ]'
+
+# --- Meizu 20: the prop is left alone, with no settings file to start from
+phone meizu "MEIZU 20" meizu20
+run
+chk "Meizu 20: ro.product.manufacturer is never written" '! wrote ro.product.manufacturer'
+chk "Meizu 20: it still holds the phone's own value" '[ "$(prop ro.product.manufacturer)" = meizu ]'
+chk "Meizu 20: manufacturer_for_attestation is still set" '[ "$(prop ro.product.manufacturer_for_attestation)" = Google ]'
+chk "Meizu 20: the vendor prop is left alone" '[ "$(prop ro.product.vendor.manufacturer)" = meizu ]'
+chk "Meizu 20: the settings file tells the Zygisk part" 'grep -qx "STOCK_GLOBAL_MFR=1" "$CONF"'
+chk "Meizu 20: the module card says so" 'case "$(desc)" in *"Active"*"RKP: Google"*"(system manufacturer stock)"*) true ;; *) false ;; esac'
+chk "Meizu 20: the boot log says so" 'grep -q "system manufacturer kept stock" "$MOD/last.log"'
+chk "Meizu 20: the stock manufacturer is remembered for the Zygisk part" '[ "$(cat "$T/data/adb/rkp_mfr_auto.real_mfr")" = meizu ]'
+chk "Meizu 20: the keybox manufacturer is saved for the Zygisk part" '[ "$(cat "$T/data/adb/rkp_mfr_auto.mfr")" = Google ]'
+st=$(run --status)
+chk "Meizu 20: status says STOCK_GLOBAL_MFR=1" 'printf "%s\n" "$st" | grep -qx "STOCK_GLOBAL_MFR=1"'
+chk "Meizu 20: the stock value is not reported as a mismatch" 'printf "%s\n" "$st" | grep -qx "PROP_MISMATCH="'
+chk "Meizu 20: no reboot is asked for" 'printf "%s\n" "$st" | grep -qx "PENDING_REBOOT=0"'
+chk "Meizu 20: dry run names it" 'run --dry-run | grep -qx "Keep system manufacturer stock: 1"'
+: > "$CALLS"
+run --hot-apply >/dev/null
+chk "Meizu 20: Hot Apply does not write it either" '! wrote ro.product.manufacturer'
+echo Other > "$T/props/ro.product.manufacturer_for_attestation"
+chk "Meizu 20: a changed manufacturer_for_attestation is still reported" 'run --status | grep -q "^PROP_MISMATCH=ro.product.manufacturer_for_attestation=Other;$"'
+
+# --- Meizu 20, updated without a reboot from a version that still wrote the prop
+phone meizu "MEIZU 20" meizu20
+echo Google > "$T/props/ro.product.manufacturer"                 # written at boot by the old version
+echo meizu > "$T/data/adb/rkp_mfr_auto.real_mfr"                 # which also saved the phone's own value
+printf 'SPOOF_VENDOR_MFR=0\nSTOCK_GLOBAL_MFR=0\nDEBUG_LOG=1\n' > "$CONF"
+run --status >/dev/null
+chk "update: a status run changes nothing" 'grep -qx "STOCK_GLOBAL_MFR=0" "$CONF" && [ "$(prop ro.product.manufacturer)" = Google ] && [ ! -s "$CALLS" ]'
+run --hot-apply >/dev/null
+chk "update: the phone's own value is put back at once" '[ "$(prop ro.product.manufacturer)" = meizu ]'
+chk "update: the settings file is put right" 'grep -qx "STOCK_GLOBAL_MFR=1" "$CONF"'
+chk "update: the debug choice is kept" 'grep -qx "DEBUG_LOG=1" "$CONF"'
+chk "update: a reboot is asked for" '[ -e "$T/data/adb/rkp_mfr_auto.reboot" ] && desc | grep -q "Needs reboot"'
+run
+chk "update: after the reboot the card is back to Active" 'case "$(desc)" in *"Active"*"(system manufacturer stock)"*) true ;; *) false ;; esac'
+chk "update: and the reboot request is gone" '[ ! -e "$T/data/adb/rkp_mfr_auto.reboot" ]'
+
+# --- which phones: the Meizu 20 family only, whatever the letter case, found by model or by device name
+for m in "MEIZU 20" "MEIZU 20 Pro" "MEIZU 20 INFINITY" "meizu 20"; do
+  phone Meizu "$m" x
+  run
+  chk "model '$m': left alone" '[ "$(prop ro.product.manufacturer)" = Meizu ]'
+done
+phone meizu "M381Q" meizu_20_CN
+run
+chk "device name meizu_20_CN: left alone" '[ "$(prop ro.product.manufacturer)" = meizu ]'
+phone meizu "MEIZU 22" meizu22
+run
+chk "Meizu 22: set as on any other phone" '[ "$(prop ro.product.manufacturer)" = Google ]'
+phone meizu "MEIZU 21 Pro" meizu21pro
+run
+chk "Meizu 21 Pro: set as on any other phone" '[ "$(prop ro.product.manufacturer)" = Google ]'
+phone Xiaomi "MEIZU 20" meizu20
+run
+chk "the model name on another maker's phone: set" '[ "$(prop ro.product.manufacturer)" = Google ]'
+# the vendor props decide: this module (and most spoofing) never touches them
+phone meizu "MEIZU 20" meizu20
+echo Google > "$T/props/ro.product.brand"; echo "Pixel 9" > "$T/props/ro.product.model"
+run
+chk "Meizu 20 with brand and model spoofed by another module: still left alone" '! wrote ro.product.manufacturer'
+
+# --- it is not a user setting: a hand-edited file is put right at boot, both ways
+phone Xiaomi "2407FPN8EG" degas
+printf 'SPOOF_VENDOR_MFR=1\nSTOCK_GLOBAL_MFR=1\nDEBUG_LOG=1\n' > "$CONF"
+run --status >/dev/null
+chk "other phone, file says 1: a status run does not rewrite the file" 'grep -qx "STOCK_GLOBAL_MFR=1" "$CONF" && grep -qx "SPOOF_VENDOR_MFR=1" "$CONF"'
+chk "other phone, file says 1: status already says 0" 'run --status | grep -qx "STOCK_GLOBAL_MFR=0"'
+run
+chk "other phone, file says 1: boot puts 0 back" 'grep -qx "STOCK_GLOBAL_MFR=0" "$CONF"'
+chk "other phone, file says 1: the prop is set" '[ "$(prop ro.product.manufacturer)" = Google ]'
+chk "other phone: the old vendor toggle is turned off" 'grep -qx "SPOOF_VENDOR_MFR=0" "$CONF" && ! wrote ro.product.vendor.manufacturer'
+chk "other phone: the debug choice is kept" 'grep -qx "DEBUG_LOG=1" "$CONF"'
+phone meizu "MEIZU 20" meizu20
+printf 'SPOOF_VENDOR_MFR=0\nSTOCK_GLOBAL_MFR=0\nDEBUG_LOG=0\n' > "$CONF"
+run
+chk "Meizu 20, file says 0: boot puts 1 back" 'grep -qx "STOCK_GLOBAL_MFR=1" "$CONF" && ! wrote ro.product.manufacturer'
+
+# --- installer: an update carries the value over and still resets the old vendor toggle
+sed -n '/^OLD_CONF=/,/^# Show the pending reboot/p' module/customize.sh | sed "s#/data/adb/#$T/data/adb/#g" > "$T/inst.sh"
+inst() { ( ui_print() { echo "$*"; }; REBOOT_FLAG="$T/data/adb/rkp_mfr_auto.reboot"; . "$T/inst.sh"; echo "NEED_REBOOT=$NEED_REBOOT" ); }
+phone
+printf 'SPOOF_VENDOR_MFR=0\nSTOCK_GLOBAL_MFR=1\nDEBUG_LOG=1\n' > "$CONF"
+out=$(inst)
+chk "installer: the value is carried over" 'grep -qx "STOCK_GLOBAL_MFR=1" "$CONF"'
+chk "installer: the debug choice stays" 'grep -qx "DEBUG_LOG=1" "$CONF"'
+chk "installer: no reboot is asked for because of it" 'printf "%s\n" "$out" | grep -qx "NEED_REBOOT=0"'
+printf 'SPOOF_VENDOR_MFR=1\nSTOCK_GLOBAL_MFR=0\nDEBUG_LOG=0\n' > "$CONF"
+out=$(inst)
+chk "installer: the old vendor toggle is turned off" 'grep -qx "SPOOF_VENDOR_MFR=0" "$CONF" && printf "%s\n" "$out" | grep -q "turned it off"'
+chk "installer: a 0 stays 0" 'grep -qx "STOCK_GLOBAL_MFR=0" "$CONF"'
+chk "installer: that asks for a reboot" 'printf "%s\n" "$out" | grep -qx "NEED_REBOOT=1"'
+
+# --- WebUI: no switch for it, a save keeps what the script wrote, and Home explains in both languages
+H=module/webroot/index.html
+chk "WebUI: there is no switch for it" '! grep -q "stockGlobalToggle" "$H"'
+chk "WebUI: a save keeps the value in the file" 'grep -q "grep -q \"^STOCK_GLOBAL_MFR=1\"" "$H" && ! grep -q "var stockGlobal = \"0\"" "$H"'
+chk "WebUI: the Home line has English and Chinese text" '[ "$(grep -c "^ *\"props.stockNote\": " "$H")" = 2 ] && grep -q "id=\"stockNote\"" "$H"'
+
+[ "$fail" = 0 ] && echo "ALL OK" || { echo "SOME FAILED"; exit 1; }

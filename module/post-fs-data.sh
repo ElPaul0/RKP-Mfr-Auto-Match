@@ -119,40 +119,66 @@ detect_zygisk_backend() {
 
 ZYGISK_BACKEND=$(detect_zygisk_backend)
 
-# Default settings (vendor prop, stock global mode, and debug logging off by default)
+# Phones that need ro.product.manufacturer left as the phone maker set it. A vendor part there reads the
+# prop and breaks on another value: the camera service of a Meizu 20 aborts, so the phone's own camera
+# closes at once (issue #14). Such a part is a native vendor process, not an app, and Zygisk never enters
+# it, so no app list can help. Like the Pixel Camera fix this is decided here, from the phone itself, with
+# no switch for the user. To add a phone: one more line in the second "case".
+# Vendor props are read first: this module never writes them.
+needs_stock_global() {
+  _v=$(getprop ro.product.vendor.manufacturer 2>/dev/null)
+  [ -n "$_v" ] || _v=$(getprop ro.product.brand 2>/dev/null)
+  case "$_v" in
+    [Mm][Ee][Ii][Zz][Uu]) ;;
+    *) return 1 ;;
+  esac
+  for _p in ro.product.vendor.model ro.product.model ro.product.system.model ro.product.vendor.device ro.product.device ro.product.name; do
+    case "$(getprop "$_p" 2>/dev/null | tr 'A-Z' 'a-z')" in
+      "meizu 20"*|meizu20*|meizu_20*) return 0 ;;   # Meizu 20, 20 Pro, 20 Infinity
+    esac
+  done
+  return 1
+}
+
+# Default settings (vendor prop and debug logging off by default)
 SPOOF_VENDOR_MFR=0
-STOCK_GLOBAL_MFR=0
 DEBUG_LOG=0
+CONF_STOCK=0
 # Parse the config instead of sourcing it: only the three known 0/1 keys are
 # honoured, so a tampered file cannot execute arbitrary code as root at boot.
 if [ -f "$CONF" ]; then
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
       SPOOF_VENDOR_MFR=0|SPOOF_VENDOR_MFR=1) SPOOF_VENDOR_MFR="${line#*=}" ;;
-      STOCK_GLOBAL_MFR=0|STOCK_GLOBAL_MFR=1) STOCK_GLOBAL_MFR="${line#*=}" ;;
+      STOCK_GLOBAL_MFR=0|STOCK_GLOBAL_MFR=1) CONF_STOCK="${line#*=}" ;;
       DEBUG_LOG=0|DEBUG_LOG=1) DEBUG_LOG="${line#*=}" ;;
     esac
   done < "$CONF"
 fi
 [ "$DEBUG_LOG" = "1" ] || DEBUG_LOG=0
-# The vendor/stock prop toggles are hidden from the WebUI and forced off. Only
-# rewrite the config during a boot/apply run: read-only modes (--keybox,
-# --status, --list-apps, --export-log...) must not consume the old value before
+# STOCK_GLOBAL_MFR is never the user's choice: it is 1 on the phones above and 0 everywhere else. It is
+# kept in the config only because the Zygisk part reads it there: with 1, the apps that need the keybox's
+# manufacturer get it inside their own process, as ro.product.manufacturer is not written.
+STOCK_GLOBAL_MFR=0
+needs_stock_global && STOCK_GLOBAL_MFR=1
+# The vendor prop toggle is hidden from the WebUI and forced off. Only rewrite
+# the config during a boot/apply run: read-only modes (--keybox, --status,
+# --list-apps, --export-log...) must not consume the old value before
 # customize.sh has seen it.
 CONF_NEEDS_RESET=0
-if [ -f "$CONF" ] && grep -qE '^(SPOOF_VENDOR_MFR|STOCK_GLOBAL_MFR)=1' "$CONF" 2>/dev/null; then
+if [ -f "$CONF" ] && grep -q '^SPOOF_VENDOR_MFR=1' "$CONF" 2>/dev/null; then
   CONF_NEEDS_RESET=1
 fi
+[ "$CONF_STOCK" != "$STOCK_GLOBAL_MFR" ] && CONF_NEEDS_RESET=1
 case "$1" in
   ""|--hot-apply)
     if [ "$CONF_NEEDS_RESET" = "1" ]; then
-      printf 'SPOOF_VENDOR_MFR=0\nSTOCK_GLOBAL_MFR=0\nDEBUG_LOG=%s\n' "$DEBUG_LOG" > "$CONF" 2>/dev/null
+      printf 'SPOOF_VENDOR_MFR=0\nSTOCK_GLOBAL_MFR=%s\nDEBUG_LOG=%s\n' "$STOCK_GLOBAL_MFR" "$DEBUG_LOG" > "$CONF" 2>/dev/null
       chmod 0644 "$CONF" 2>/dev/null
     fi
     ;;
 esac
 SPOOF_VENDOR_MFR=0
-STOCK_GLOBAL_MFR=0
 
 dlog() {
   [ "$DEBUG_LOG" = "1" ] || return 0
@@ -919,6 +945,8 @@ update_module_desc() {
   else
     # the camera note only where it applies: a Pixel or Pixel-based ROM with the real Pixel Camera (list not empty)
     CAM_NOTE=""; [ -s "$CAM_AUTO_FILE" ] && CAM_NOTE=" (Pixel Camera excluded)"
+    # and a word on the phones where ro.product.manufacturer is left stock, so a screenshot of the card tells
+    [ "$STOCK_GLOBAL_MFR" = "1" ] && CAM_NOTE="$CAM_NOTE (system manufacturer stock)"
     DESC="✅ Active — ${ZYGISK_BACKEND} | RKP: ${MFR}${OWNER_STR}${CAM_NOTE}"
   fi
   # A newer release the WebUI found when the user checked (one line, written by the WebUI, removed by every install)
@@ -1092,6 +1120,7 @@ emit_diag_log() {
     if [ -n "$CF" ]; then printf '%s\n' "$CF"; else echo "(none found)"; fi
     if [ "$IS_RKP" = "1" ] && [ -n "$MFR" ] && [ -n "$RP" ]; then
       for cp in ro.product.manufacturer ro.product.manufacturer_for_attestation; do
+        [ "$STOCK_GLOBAL_MFR" = "1" ] && [ "$cp" = "ro.product.manufacturer" ] && continue   # kept stock on purpose
         want="$MFR"
         [ "$cp" = "ro.product.manufacturer_for_attestation" ] && want="${ATTEST_MFR:-$MFR}"
         cv=$(getprop "$cp" 2>/dev/null)
@@ -1229,6 +1258,7 @@ if [ "$1" = "--issue-info" ]; then
   fi
   if [ "$IS_RKP" = "1" ] && [ -n "$MFR" ] && [ -n "$RP" ]; then
     for cp in ro.product.manufacturer ro.product.manufacturer_for_attestation; do
+      [ "$STOCK_GLOBAL_MFR" = "1" ] && [ "$cp" = "ro.product.manufacturer" ] && continue   # kept stock on purpose
       want="$MFR"
       [ "$cp" = "ro.product.manufacturer_for_attestation" ] && want="${ATTEST_MFR:-$MFR}"
       cv=$(getprop "$cp" 2>/dev/null)
@@ -1665,6 +1695,7 @@ if [ "$1" = "--status" ]; then
   PROP_MISMATCH=""
   if [ "$IS_RKP" = "1" ] && [ -n "$MFR" ] && [ -n "$RP" ] && [ "$PENDING_REBOOT" = "0" ]; then
     for cp in ro.product.manufacturer ro.product.manufacturer_for_attestation; do
+      [ "$STOCK_GLOBAL_MFR" = "1" ] && [ "$cp" = "ro.product.manufacturer" ] && continue   # kept stock on purpose
       want="$MFR"
       [ "$cp" = "ro.product.manufacturer_for_attestation" ] && want="${ATTEST_MFR:-$MFR}"
       cv=$(getprop "$cp" 2>/dev/null)
@@ -1724,6 +1755,7 @@ if [ "$1" = "--dry-run" ]; then
   echo "Other RKP manufacturers: ${RKP_MFRS:-none}"
   echo "Warnings: ${WARNINGS:-none}"
   echo "Spoof vendor manufacturer: $SPOOF_VENDOR_MFR"
+  echo "Keep system manufacturer stock: $STOCK_GLOBAL_MFR"
   exit 0
 fi
 
@@ -1794,11 +1826,19 @@ chmod 0644 "$MFR_FILE" 2>/dev/null
 # Apply RKP manufacturer via resetprop:
 # - Default (STOCK_GLOBAL_MFR=0): set ro.product.manufacturer globally so detectors pass
 #   with zero Zygisk maps; Zygisk restores real_mfr for Pixel Camera & whitelisted apps.
-# - Stock global mode (STOCK_GLOBAL_MFR=1): keep ro.product.manufacturer stock so DenyList
-#   banking/UPI apps stay completely untouched; only set manufacturer_for_attestation globally.
+# - Stock global mode (STOCK_GLOBAL_MFR=1, only on the phones needs_stock_global names):
+#   ro.product.manufacturer is not written, so vendor parts and unlisted apps see the phone's own
+#   value; only manufacturer_for_attestation is set globally.
 if [ -n "$RP" ]; then
   if [ "$STOCK_GLOBAL_MFR" = "0" ]; then
     [ "$CUR_M" != "$MFR" ] && "$RP" -n ro.product.manufacturer "$MFR"
+  elif [ "$CUR_M" = "$MFR" ] && [ -n "$REAL_MFR" ] && [ "$REAL_MFR" != "$MFR" ]; then
+    # Updated without a reboot from a version that did not know this phone yet: that version wrote the
+    # prop at boot. Put the phone's own value back now, and ask for a reboot, as a vendor part that is
+    # already running may keep the old value until it starts again.
+    "$RP" -n ro.product.manufacturer "$REAL_MFR"
+    touch "$REBOOT_FLAG" 2>/dev/null
+    dlog "stock global: put ro.product.manufacturer back to $REAL_MFR, reboot asked"
   fi
   CUR_A=$(getprop ro.product.manufacturer_for_attestation 2>/dev/null)
   [ "$CUR_A" != "$ATTEST_MFR" ] && "$RP" -n ro.product.manufacturer_for_attestation "$ATTEST_MFR"
@@ -1859,5 +1899,6 @@ if [ "$1" = "--hot-apply" ]; then
     echo "$MSG"
   fi
 else
-  echo "Zygisk ($ZYGISK_BACKEND): mfr=$MFR from $KB (per-app, Pixel Camera excluded)" > "$LOG"
+  STOCK_LOG=""; [ "$STOCK_GLOBAL_MFR" = "1" ] && STOCK_LOG=", system manufacturer kept stock"
+  echo "Zygisk ($ZYGISK_BACKEND): mfr=$MFR from $KB (per-app, Pixel Camera excluded${STOCK_LOG})" > "$LOG"
 fi

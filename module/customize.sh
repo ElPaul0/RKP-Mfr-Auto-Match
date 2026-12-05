@@ -51,20 +51,24 @@ fi
 # boot (or opening the WebUI) re-checks for Pixel Camera only.
 : > /data/adb/rkp_mfr_auto.cam_auto 2>/dev/null
 
-# The two prop toggles are gone from the WebUI. Reset them right at install so
+# The vendor prop toggle is gone from the WebUI. Reset it right at install so
 # an old "on" value cannot stick around; the debug log choice is kept. Props
-# changed by an old toggle only go back on reboot, so ask for one.
+# changed by the old toggle only go back on reboot, so ask for one.
+# STOCK_GLOBAL_MFR is carried over as it is: post-fs-data.sh sets it from the
+# phone model (needs_stock_global) at every boot and Hot Apply.
 OLD_CONF="/data/adb/rkp_mfr_auto.conf"
 NEED_REBOOT=0
 [ -f "$REBOOT_FLAG" ] && NEED_REBOOT=1
 if [ -f "$OLD_CONF" ]; then
   OLD_DBG=0
   grep -q '^DEBUG_LOG=1' "$OLD_CONF" 2>/dev/null && OLD_DBG=1
-  if grep -qE '^(SPOOF_VENDOR_MFR|STOCK_GLOBAL_MFR)=1' "$OLD_CONF" 2>/dev/null; then
+  OLD_STOCK=0
+  grep -q '^STOCK_GLOBAL_MFR=1' "$OLD_CONF" 2>/dev/null && OLD_STOCK=1
+  if grep -q '^SPOOF_VENDOR_MFR=1' "$OLD_CONF" 2>/dev/null; then
     ui_print "- Old prop toggle was on, turned it off"
     NEED_REBOOT=1
   fi
-  printf 'SPOOF_VENDOR_MFR=0\nSTOCK_GLOBAL_MFR=0\nDEBUG_LOG=%s\n' "$OLD_DBG" > "$OLD_CONF"
+  printf 'SPOOF_VENDOR_MFR=0\nSTOCK_GLOBAL_MFR=%s\nDEBUG_LOG=%s\n' "$OLD_STOCK" "$OLD_DBG" > "$OLD_CONF"
   chmod 0644 "$OLD_CONF" 2>/dev/null
 fi
 # Show the pending reboot on the module card even before hot-apply runs.
