@@ -18,6 +18,6 @@ Open the module WebUI from KSU / APatch Manager:
 
 The module card shows **⬆️ Update: vX (Channel)** after you checked for updates in the WebUI and a newer build is there; any install removes it.
 
-Every error has a code: tap it for help. See [Troubleshooting](troubleshooting.md).
+Every error has a code, shown at the end of the message, like `(UPD-03)`. See [Troubleshooting](troubleshooting.md) for what each one means.
 
 The WebUI is fully translated into English and Simplified Chinese; missing strings fall back to English.

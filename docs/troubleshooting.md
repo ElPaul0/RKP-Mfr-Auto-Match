@@ -2,7 +2,7 @@
 
 [README](../README.md) · **English** · [简体中文](zh-CN/troubleshooting.md)
 
-Every error in the WebUI has a code. Tap an error message that says **Tap for help**, the **Help** link in the status banner on Home, or the **Help** button in the update window, and it opens the help for that code. Anything about this module or its WebUI opens the matching section below. When the message is about how Android itself works (Remote Key Provisioning keyboxes), it opens Android's own documentation instead. Every code is listed here as well, with the same outside links.
+Every error in the WebUI has a code. An error message shows it at the end, like **(UPD-03)**: look it up below. The **Help** link in the status banner on Home and the **Help** button in the update window open the help for that code directly. Messages are shown as your root manager's own toast, which cannot be tapped; on a manager without one, the WebUI shows its own message that says **Tap for help**, and a tap opens the help too. Anything about this module or its WebUI opens the matching section below. When the message is about how Android itself works (Remote Key Provisioning keyboxes), it opens Android's own documentation instead. Every code is listed here as well, with the same outside links.
 
 Still stuck? Turn on the debug log (Settings > Debug Logging), reboot, do what went wrong again, tap **Capture Snapshot**, then **Report Issue**: it opens a pre-filled GitHub issue. Please report there rather than in chats.
 
