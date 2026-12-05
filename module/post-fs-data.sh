@@ -910,7 +910,9 @@ update_module_desc() {
       *) DESC="💤 Standby — Non-RKP keybox, nothing to spoof (${ZYGISK_BACKEND}${OWNER_STR})" ;;
     esac
   else
-    DESC="✅ Active — ${ZYGISK_BACKEND} | RKP: ${MFR}${OWNER_STR} (Pixel Camera excluded)"
+    # the camera note only where it applies: a Pixel or Pixel-based ROM with the real Pixel Camera (list not empty)
+    CAM_NOTE=""; [ -s "$CAM_AUTO_FILE" ] && CAM_NOTE=" (Pixel Camera excluded)"
+    DESC="✅ Active — ${ZYGISK_BACKEND} | RKP: ${MFR}${OWNER_STR}${CAM_NOTE}"
   fi
   # A newer release the WebUI found when the user checked (one line, written by the WebUI, removed by every install)
   UPD_NOTE=$(head -n 1 "$UPD_NOTE_FILE" 2>/dev/null | tr -d '\r')
