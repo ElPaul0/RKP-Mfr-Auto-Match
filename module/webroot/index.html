@@ -1920,8 +1920,17 @@
     if (notify) showToast(t("toast.langUpdated"));
   }
 
+  // Run the script with the root manager's own BusyBox sh, the shell it also runs under at boot, so a
+  // check gives the same answer here as it gave at boot. Android's sh is only the last resort.
+  // One if ... fi on purpose: callers chain this after "&&".
+  var SCRIPT_SHELLS = ["/data/adb/ksu/bin/busybox", "/data/adb/ap/bin/busybox", "/data/adb/magisk/busybox"];
   function runScriptCmd(arg) {
-    return 'if [ -x /data/adb/ksu/bin/busybox ]; then /data/adb/ksu/bin/busybox sh "' + SCRIPT_PATH + '" ' + arg + '; else sh "' + SCRIPT_PATH + '" ' + arg + '; fi';
+    var run = '"' + SCRIPT_PATH + '" ' + arg + '; ';
+    var cmd = "";
+    SCRIPT_SHELLS.forEach(function (b, n) {
+      cmd += (n ? "elif" : "if") + " [ -x " + b + " ]; then " + b + " sh " + run;
+    });
+    return cmd + "else sh " + run + "fi";
   }
 
   function ksuExec(cmd) {

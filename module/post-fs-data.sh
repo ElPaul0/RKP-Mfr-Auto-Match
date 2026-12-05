@@ -23,6 +23,12 @@ detect_zygisk_backend() {
   fi
 
   # 2. Known external Zygisk provider modules (read module.prop name so forks like BreZygisk show right)
+  # The "|" in ${x%%\|*} and ${x#*\|} is escaped on purpose, here and further down. Android's own sh
+  # (mksh) reads an unescaped one in such a pattern as "or" (a ksh rule): the id then comes out empty
+  # and the label is the whole pair. BusyBox sh reads it as a plain character, so a boot run was right
+  # while a WebUI run on a manager without /data/adb/ksu (APatch for one) took /data/adb/modules/
+  # itself for a module called "rezygisk|ReZygisk" and found no keystore module at all.
+  # tests/shell_portable.test.sh keeps an unescaped one from coming back.
   for pair in \
     "rezygisk|ReZygisk" \
     "zygisksu|Zygisk Next" \
@@ -34,8 +40,9 @@ detect_zygisk_backend() {
     "nextzygisk|NextZygisk" \
     "NextZygisk|NextZygisk"
   do
-    id="${pair%%|*}"
-    label="${pair#*|}"
+    id="${pair%%\|*}"
+    label="${pair#*\|}"
+    [ -n "$id" ] || continue
     d="/data/adb/modules/$id"
     if [ -d "$d" ] && [ ! -f "$d/disable" ] && [ ! -f "$d/remove" ]; then
       mname=""
@@ -766,13 +773,13 @@ scan_ks_dirs
 # but never override the active module. Disabled modules contribute nothing.
 for weight in 5 4 3; do
   for entry in $KS_ENTRIES; do
-    e_w="${entry%%|*}"
-    e_rest="${entry#*|}"
+    e_w="${entry%%\|*}"
+    e_rest="${entry#*\|}"
     [ "$e_w" = "$weight" ] || continue
-    e_label="${e_rest%%|*}"
-    e_rest="${e_rest#*|}"
-    e_en="${e_rest%%|*}"
-    e_dir="${e_rest#*|}"
+    e_label="${e_rest%%\|*}"
+    e_rest="${e_rest#*\|}"
+    e_en="${e_rest%%\|*}"
+    e_dir="${e_rest#*\|}"
     [ "$e_en" = "1" ] || continue
     e_disp=$(ks_display_name "$e_label" "$e_dir")
     if [ -z "$KS_PRIMARY" ]; then
@@ -847,8 +854,8 @@ detect_apps() {
     "io.github.huskydg.memorydetector|Memory Detector" \
     "com.zhenxi.hunter|Hunter"
   do
-    pkg="${entry%%|*}"
-    label="${entry#*|}"
+    pkg="${entry%%\|*}"
+    label="${entry#*\|}"
     if printf '%s\n' "$PKGS" | grep -qx "$pkg"; then
       if [ -n "$FOUND" ]; then
         FOUND="${FOUND};${label}|${pkg}"
