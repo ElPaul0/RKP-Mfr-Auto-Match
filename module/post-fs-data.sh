@@ -1409,9 +1409,18 @@ if [ "$1" = "--save-log" ]; then
   exit 0
 fi
 
-# Install the recommended WebUI addon (Najip/OhMyKeymint-webui-addon): download its latest release from GitHub (that
-# repository only), check that the zip is that module, then run the manager's own installer. Nothing is changed if any
-# step fails. Prints ADDON_RESULT=ok|<reason>.
+# The zip to install from a GitHub releases reply (one release, or a list with the newest first): the first .zip
+# that is not a canary build. Canary builds are test builds from every change; they are never installed from here,
+# only through the addon's own update channel when the user picks it there.
+addon_zip_url() {
+  printf '%s' "$1" | grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*\.zip"' |
+    sed 's/.*:[[:space:]]*"//; s/"$//' | grep -v -i 'canary' | head -n 1
+}
+
+# Install the recommended WebUI addon (Najip/OhMyKeymint-webui-addon): download its latest full release from GitHub
+# (that repository only), or its newest pre-release while there is no full release yet, never a canary build. Check
+# that the zip is that module, then run the manager's own installer. Nothing is changed if any step fails.
+# Prints ADDON_RESULT=ok|<reason>.
 if [ "$1" = "--install-addon" ]; then
   ADDON_API="https://api.github.com/repos/Najip/OhMyKeymint-webui-addon/releases"
   ADDON_BASE="https://github.com/Najip/OhMyKeymint-webui-addon/releases/download/"
@@ -1419,13 +1428,17 @@ if [ "$1" = "--install-addon" ]; then
   addon_get() { dl_get "$1" "$2" "$3"; }
   [ -n "$(dl_tools)" ] || { echo "ADDON_RESULT=nodownloader"; exit 0; }
   rm -f "$ADDON_ZIP" "$ADDON_ZIP.json"
-  # latest full release; if there is none yet (only pre-releases), the newest release of any kind
+  # the latest full release; if there is none yet (or it has no zip), the newest pre-release in the list
   addon_get "$ADDON_API/latest" "$ADDON_ZIP.json" application/vnd.github+json
   REL=$(cat "$ADDON_ZIP.json" 2>/dev/null)
-  case "$REL" in *browser_download_url*) ;; *) addon_get "$ADDON_API?per_page=5" "$ADDON_ZIP.json"; REL=$(cat "$ADDON_ZIP.json" 2>/dev/null) ;; esac
+  URL=$(addon_zip_url "$REL")
+  if [ -z "$URL" ]; then
+    addon_get "$ADDON_API?per_page=10" "$ADDON_ZIP.json" application/vnd.github+json
+    REL=$(cat "$ADDON_ZIP.json" 2>/dev/null)
+    URL=$(addon_zip_url "$REL")
+  fi
   rm -f "$ADDON_ZIP.json"
   [ -n "$REL" ] || { [ -n "$DL_ERR" ] && echo "ADDON_DETAIL=$DL_ERR"; echo "ADDON_RESULT=noapi"; exit 0; }
-  URL=$(printf '%s' "$REL" | grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*\.zip"' | head -n 1 | sed 's/.*:[[:space:]]*"//; s/"$//')
   [ -n "$URL" ] || { echo "ADDON_RESULT=noasset"; exit 0; }
   case "$URL" in "$ADDON_BASE"*) ;; *) echo "ADDON_RESULT=badurl"; exit 0 ;; esac
   case "$URL" in *[!A-Za-z0-9._/:+%-]*) echo "ADDON_RESULT=badurl"; exit 0 ;; esac

@@ -84,7 +84,7 @@ WebUI 中的每个错误都有一个代码。错误提示会在末尾显示它�
 **无法从 GitHub 读取最新发布。** 没有网络，或达到了 GitHub API 的限制。稍等一会儿再试。
 
 ### ADD-04
-**最新发布中没有可安装的压缩包。** 发布可能仍在上传。稍后再试，或从 [插件的发布页](https://github.com/Najip/OhMyKeymint-webui-addon/releases) 手动安装。
+**没有可安装的发布。** 最新的正式版（还没有正式版时为最新的预发布版）中还没有压缩包：可能仍在上传。这里绝不安装 Canary 构建。稍后再试，或从 [插件的发布页](https://github.com/Najip/OhMyKeymint-webui-addon/releases) 手动安装。
 
 ### ADD-05
 **下载失败。** 参见 [UPD-03](#upd-03)。

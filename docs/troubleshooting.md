@@ -84,7 +84,7 @@ Opens: [Remote Key Provisioning](https://source.android.com/docs/core/ota/modula
 **Could not read the latest release from GitHub.** No internet, or GitHub's API limit was reached. Wait a while and try again.
 
 ### ADD-04
-**The latest release has no zip to install.** The release may still be uploading. Try again later, or install it by hand from the [addon's releases page](https://github.com/Najip/OhMyKeymint-webui-addon/releases).
+**There is no release to install.** The latest full release (or, while there is none, the newest pre-release) has no zip yet: it may still be uploading. Canary builds are never installed from here. Try again later, or install it by hand from the [addon's releases page](https://github.com/Najip/OhMyKeymint-webui-addon/releases).
 
 ### ADD-05
 **The download failed.** See [UPD-03](#upd-03).
