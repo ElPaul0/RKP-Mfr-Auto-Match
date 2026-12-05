@@ -161,30 +161,47 @@ dlog() {
 # Prints "module|file:line|sets|mentions|text"; nothing is changed.
 CONFLICT_RE='ro\.product\.(vendor\.)?manufacturer(_for_attestation)?([^._a-zA-Z0-9]|$)'
 scan_conflicts() {
-  for d in /data/adb/modules/*; do
-    [ -d "$d" ] || continue
-    id="${d##*/}"
-    [ "$id" = "rkp_mfr_auto" ] && continue
-    [ -f "$d/disable" ] && continue
-    [ -f "$d/remove" ] && continue
-    for f in "$d"/system.prop "$d"/*.sh "$d"/common/*.sh "$d"/common/system.prop; do
-      [ -f "$f" ] || continue
-      grep -nE "$CONFLICT_RE" "$f" 2>/dev/null | head -n 5 | while IFS= read -r ln; do
-        num="${ln%%:*}"
-        txt=$(printf '%s' "${ln#*:}" | tr -d '\r' | sed 's/^[ \t]*//' | cut -c1-120 | tr '|;' '//')
-        case "$txt" in
-          "#"*) continue ;;
-        esac
-        kind="mentions"
-        case "$f" in
-          *system.prop) kind="sets" ;;
-        esac
-        case "$txt" in
-          *resetprop*|*setprop*) kind="sets" ;;
-          *getprop*) continue ;;
-        esac
-        echo "${id}|${f#$d/}:${num}|${kind}|${txt}"
+  # First ONE grep over the files of many modules at a time (grep -l: only the names of files with a match), then
+  # the line-by-line look below only at those files - usually none. A grep and a head for every script of every
+  # module, as before, was most of what --status cost on phones with many modules. Forty files a time keeps the
+  # argument list short on any phone. The lines printed are the same as before, in the same order.
+  {
+    set --
+    for d in /data/adb/modules/*; do
+      [ -d "$d" ] || continue
+      id="${d##*/}"
+      [ "$id" = "rkp_mfr_auto" ] && continue
+      [ -f "$d/disable" ] && continue
+      [ -f "$d/remove" ] && continue
+      for f in "$d"/system.prop "$d"/*.sh "$d"/common/*.sh "$d"/common/system.prop; do
+        [ -f "$f" ] || continue
+        set -- "$@" "$f"
+        if [ $# -ge 40 ]; then
+          grep -lE "$CONFLICT_RE" "$@" 2>/dev/null
+          set --
+        fi
       done
+    done
+    [ $# -gt 0 ] && grep -lE "$CONFLICT_RE" "$@" 2>/dev/null
+  } | while IFS= read -r f; do
+    id="${f#/data/adb/modules/}"
+    id="${id%%/*}"
+    d="/data/adb/modules/$id"
+    grep -nE "$CONFLICT_RE" "$f" 2>/dev/null | head -n 5 | while IFS= read -r ln; do
+      num="${ln%%:*}"
+      txt=$(printf '%s' "${ln#*:}" | tr -d '\r' | sed 's/^[ \t]*//' | cut -c1-120 | tr '|;' '//')
+      case "$txt" in
+        "#"*) continue ;;
+      esac
+      kind="mentions"
+      case "$f" in
+        *system.prop) kind="sets" ;;
+      esac
+      case "$txt" in
+        *resetprop*|*setprop*) kind="sets" ;;
+        *getprop*) continue ;;
+      esac
+      echo "${id}|${f#$d/}:${num}|${kind}|${txt}"
     done
   done
 }
@@ -478,35 +495,53 @@ ks_tricky_variant() {
   echo "TrickyStore"
 }
 
-ks_label_from_dir() {
-  d="$1"
-  id="${d##*/}"
-  nm=""
-  [ -f "$d/module.prop" ] && nm=$(grep -iE '^name=' "$d/module.prop" 2>/dev/null | head -n 1 | cut -d= -f2-)
+# name= line of a module.prop into $KS_NM: the raw text after the first "=" of the first such line, exactly what the
+# grep | head | cut it replaces gave. Built-ins only, no subshell: scan_ks_dirs asks this for EVERY installed module,
+# and this script runs in post-fs-data, where the boot waits for it. Three processes per module added up on phones
+# with many modules.
+ks_namev() {
+  KS_NM=""
+  [ -f "$1" ] || return 0
+  { while IFS= read -r _kl || [ -n "$_kl" ]; do
+      case "$_kl" in [Nn][Aa][Mm][Ee]=*) KS_NM=${_kl#*=}; return 0 ;; esac
+    done < "$1"; } 2>/dev/null
+  return 0
+}
+
+# Which keystore provider a module folder is, into $KS_LABEL (empty: none). Own variable names (_kd, _kid): it runs in
+# the caller's shell, not in a $(...) subshell.
+ks_labelv() {
+  _kd="$1"
+  _kid="${_kd##*/}"
+  ks_namev "$_kd/module.prop"
   # Known module ids are authoritative.
-  case "$id" in
-    oh_my_keymint) echo "OhMyKeymint"; return ;;
-    teesim) echo "TEESimulator"; return ;;
-    tricky_store) ks_tricky_variant "$d" "$nm"; return ;;
+  case "$_kid" in
+    oh_my_keymint) KS_LABEL="OhMyKeymint"; return ;;
+    teesim) KS_LABEL="TEESimulator"; return ;;
+    tricky_store) KS_LABEL=$(ks_tricky_variant "$_kd" "$KS_NM"); return ;;
   esac
   # Forks with a custom id need a provider-specific file or an exact name.
   # Deliberately no bare "*OSS*" match: HMA-OSS Zygisk and other consumer
   # modules used to be mistaken for TrickyStore OSS and could win the keybox
   # selection over the keystore module that is actually installed.
-  [ -f "$d/libTrickyStoreOSS.so" ] && { echo "TrickyStoreOSS"; return; }
-  if [ -f "$d/libcertgen.so" ] || [ -f "$d/supervisor" ]; then
-    echo "TEESimulatorRS"
+  [ -f "$_kd/libTrickyStoreOSS.so" ] && { KS_LABEL="TrickyStoreOSS"; return; }
+  if [ -f "$_kd/libcertgen.so" ] || [ -f "$_kd/supervisor" ]; then
+    KS_LABEL="TEESimulatorRS"
     return
   fi
-  [ -f "$d/libTrickyStore.so" ] && { echo "TrickyStore"; return; }
-  case "$nm" in
-    *Tricky*Store*OSS*|*TrickyStore*OSS*) echo "TrickyStoreOSS"; return ;;
-    *TEESimulator*RS*|*TEESimulator-RS*) echo "TEESimulatorRS"; return ;;
-    *TEESimulator*|*TEESim*) echo "TEESimulator"; return ;;
-    *Tricky*Store*|*TrickyStore*) echo "TrickyStore"; return ;;
-    *Oh*Keymint*|*OhMyKeymint*) echo "OhMyKeymint"; return ;;
+  [ -f "$_kd/libTrickyStore.so" ] && { KS_LABEL="TrickyStore"; return; }
+  case "$KS_NM" in
+    *Tricky*Store*OSS*|*TrickyStore*OSS*) KS_LABEL="TrickyStoreOSS"; return ;;
+    *TEESimulator*RS*|*TEESimulator-RS*) KS_LABEL="TEESimulatorRS"; return ;;
+    *TEESimulator*|*TEESim*) KS_LABEL="TEESimulator"; return ;;
+    *Tricky*Store*|*TrickyStore*) KS_LABEL="TrickyStore"; return ;;
+    *Oh*Keymint*|*OhMyKeymint*) KS_LABEL="OhMyKeymint"; return ;;
   esac
-  echo ""
+  KS_LABEL=""
+}
+ks_label_from_dir() {
+  ks_labelv "$1"
+  echo "$KS_LABEL"
 }
 
 ks_display_name() {
@@ -586,7 +621,7 @@ scan_ks_dirs() {
       case ";$seen_ids;" in
         *";$id;"*) continue ;;
       esac
-      label=$(ks_label_from_dir "$d")
+      ks_labelv "$d"; label=$KS_LABEL
       [ -n "$label" ] || continue
       seen_ids="$seen_ids;$id"
       disp=$(ks_display_name "$label" "$d")
