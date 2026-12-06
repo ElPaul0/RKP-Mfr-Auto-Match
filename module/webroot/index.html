@@ -1225,6 +1225,7 @@
 
   var SCRIPT_PATH = "/data/adb/modules/rkp_mfr_auto/post-fs-data.sh";
   var CONF_PATH = "/data/adb/rkp_mfr_auto.conf";
+  var DEV_FLAG = "/data/adb/rkp_mfr_auto.dev";   // the developer option stays on while this file exists
   var EXCLUDE_PATH = "/data/adb/rkp_mfr_auto.exclude";
   var PKG_RE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
   var CAM_AUTO_PATH = "/data/adb/rkp_mfr_auto.cam_auto";
@@ -1320,8 +1321,8 @@
       "rec.installing": "Downloading and installing...",
       "rec.done": "Installed. Close and reopen the manager, then pull down on the Modules page to refresh",
       "rec.failed": "Could not install ({why}); nothing was changed. You can still get it from the GitHub releases page",
-      "dev.on": "Developer option enabled: the log tools are in Settings > Debug Logging, and there is a Diagnostics tab",
-      "dev.already": "Developer option already enabled",
+      "dev.on": "Developer option on, and kept: log tools in Settings > Debug Logging, plus a Diagnostics tab. The same taps turn it off.",
+      "dev.off": "Developer option off",
       "dev.title": "Developer option",
       "dev.desc": "Log viewer, Export, Copy, Clear, and Save log to Download (one text file with timings of opening this WebUI and of each check, the full diagnostic log, the last boot log, the updater output, and filtered logcat since boot; never keybox contents). Everyone else reports with Report Issue.",
       "dev.needLog": "Turn on the debug log above first. No reboot needed: the saved file also takes what the phone still has from before (filtered logcat since boot, processes, current state).",
@@ -1622,8 +1623,8 @@
       "rec.installing": "正在下载并安装……",
       "rec.done": "已安装。请关闭并重新打开管理器，然后在模块页下拉刷新",
       "rec.failed": "无法安装（{why}），未更改任何内容。你仍可从 GitHub 发布页获取",
-      "dev.on": "开发者选项已开启：日志工具位于 设置 > 调试日志，并新增“诊断”标签页",
-      "dev.already": "开发者选项已开启",
+      "dev.on": "开发者选项已开启并会保留：日志工具位于 设置 > 调试日志，并新增“诊断”标签页。同样的点按可将其关闭。",
+      "dev.off": "开发者选项已关闭",
       "dev.title": "开发者选项",
       "dev.desc": "日志查看、导出、复制、清除，以及“保存日志到 Download”（一个文本文件，包含打开本 WebUI 和各项检查的耗时、完整诊断日志、上次开机日志、更新器输出，以及开机以来过滤后的 logcat；不含 keybox 内容）。其他用户请使用“反馈问题”。",
       "dev.needLog": "请先开启上面的调试日志。无需重启：保存的文件还会包含手机上仍保留的此前信息（开机以来过滤后的 logcat、进程、当前状态）。",
@@ -2000,6 +2001,8 @@
   var ADD_CODE = { badurl: "ADD-01", nodownloader: "ADD-02", noapi: "ADD-03", noasset: "ADD-04", nodownload: "ADD-05", badzip: "ADD-06", nomanager: "ADD-07", failed: "ADD-08" };
   var RKP_DOC = "https://source.android.com/docs/core/ota/modular-system/remote-key-provisioning";
   var HELP_EXT = { "RKP-05": RKP_DOC, "RKP-06": RKP_DOC };
+  // the developer option has its own page, away from the user docs
+  HELP_EXT["DEV-01"] = REPO_URL + "/blob/main/docs/dev/internals/webui/developer-option.md#dev-01";
   function helpUrl(code) {
     return HELP_EXT[code] || (REPO_URL + "/blob/main/docs/" + (lang === "zh" ? "zh-CN/" : "") + "troubleshooting.md" + (code ? "#" + String(code).toLowerCase() : ""));
   }
@@ -2354,7 +2357,9 @@
       document.getElementById("stockNote").style.display = data.STOCK_GLOBAL_MFR === "1" ? "" : "none";
       document.getElementById("bootLog").textContent = data.LAST_LOG || "-";
       document.getElementById("debugLogToggle").checked = debugLog;
+      if (data.DEV_OPTION === "1") devUnlocked = true;   // kept from an earlier visit
       syncDebugUiState();
+      syncDevUi();
       loadDebugLog();
       renderWarnings(data.WARNINGS || "", data.RKP_MFRS || "");
       renderApps(detectedApps, pixelCam, pixelCamReason);
@@ -3102,9 +3107,10 @@
     return m ? res + ": " + m[1].slice(0, 160) : res;
   }
   // ---- Developer option (hidden), as in bindhosts: tap the status banner on Home 5 times within 2 seconds.
-  // Not saved: it lasts until the WebUI is closed. It shows the log viewer, Export, Copy, Clear and "Save log to Download"
-  // (greyed out until the debug log is on) in Settings > Debug Logging, and a fourth tab, Diagnostics, with the Props
-  // Health Check. Everyone else reports through Report Issue.
+  // Saved: it stays on (DEV_FLAG, a root-only file) until the same taps turn it off again; --status reports it as
+  // DEV_OPTION. It shows the log viewer, Export, Copy, Clear and "Save log to Download" (greyed out until the debug log
+  // is on) in Settings > Debug Logging, and a fourth tab, Diagnostics, with the Props Health Check. Everyone else
+  // reports through Report Issue. Documented in docs/dev/internals/webui/developer-option.md only, on purpose.
   var devUnlocked = false, devTaps = 0, devTimer = null, devBusy = false;
   function syncDevUi() {
     var on = !!document.getElementById("debugLogToggle").checked;
@@ -3121,8 +3127,16 @@
     devTimer = setTimeout(function () { devTaps = 0; }, 2000);
     if (devTaps < 5) return;
     devTaps = 0;
-    if (devUnlocked) { showToast(t("dev.already")); return; }
+    if (devUnlocked) {
+      devUnlocked = false;
+      ksuExec('rm -f "' + DEV_FLAG + '"');
+      if (document.getElementById("tab-diag").classList.contains("active")) switchTab("home");
+      syncDevUi();
+      showToast(t("dev.off"));
+      return;
+    }
     devUnlocked = true;
+    ksuExec('touch "' + DEV_FLAG + '" && chmod 0600 "' + DEV_FLAG + '"');
     syncDevUi();
     showToast(t("dev.on"));
   }

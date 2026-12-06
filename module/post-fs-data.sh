@@ -8,6 +8,8 @@ EXCLUDE_FILE="/data/adb/rkp_mfr_auto.exclude"
 MODE_FILE="/data/adb/rkp_mfr_auto.mode"     # "white" = whitelist mode; anything else or missing = blacklist (default)
 CAM_AUTO_FILE="/data/adb/rkp_mfr_auto.cam_auto"
 REBOOT_FLAG="/data/adb/rkp_mfr_auto.reboot"
+# Written and removed by the WebUI only (its developer option). The script just reports it in --status.
+DEV_FLAG="/data/adb/rkp_mfr_auto.dev"
 DEBUG_LOG_FILE="/data/adb/rkp_mfr_auto.log"
 UPD_NOTE_FILE="/data/adb/rkp_mfr_auto.update.note"
 MODPROP="$MODDIR/module.prop"
@@ -1722,6 +1724,7 @@ if [ "$1" = "--status" ]; then
   echo "SPOOF_VENDOR_MFR=$SPOOF_VENDOR_MFR"
   echo "STOCK_GLOBAL_MFR=$STOCK_GLOBAL_MFR"
   echo "DEBUG_LOG=$DEBUG_LOG"
+  if [ -f "$DEV_FLAG" ]; then echo "DEV_OPTION=1"; else echo "DEV_OPTION=0"; fi
   BOOT_DBG_FILE="/dev/.rkp_mfr_auto_boot_dbg"
   if [ ! -f "$BOOT_DBG_FILE" ]; then
     printf '%s\n' "$DEBUG_LOG" > "$BOOT_DBG_FILE" 2>/dev/null

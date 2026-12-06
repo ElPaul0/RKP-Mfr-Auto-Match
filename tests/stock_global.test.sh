@@ -167,6 +167,15 @@ chk "installer: the old vendor toggle is turned off" 'grep -qx "SPOOF_VENDOR_MFR
 chk "installer: a 0 stays 0" 'grep -qx "STOCK_GLOBAL_MFR=0" "$CONF"'
 chk "installer: that asks for a reboot" 'printf "%s\n" "$out" | grep -qx "NEED_REBOOT=1"'
 
+# --- the developer option of the WebUI is a flag file the script only reports
+phone Xiaomi "2407FPN8EG" degas
+chk "status: DEV_OPTION=0 without the flag" 'run --status | grep -qx "DEV_OPTION=0"'
+: > "$T/data/adb/rkp_mfr_auto.dev"
+chk "status: DEV_OPTION=1 with the flag" 'run --status | grep -qx "DEV_OPTION=1"'
+run
+chk "a boot leaves the flag alone" '[ -f "$T/data/adb/rkp_mfr_auto.dev" ]'
+chk "uninstall removes the flag" 'grep -q "/data/adb/rkp_mfr_auto.dev" module/uninstall.sh'
+
 # --- WebUI: no switch for it, a save keeps what the script wrote, and Home explains in both languages
 H=module/webroot/index.html
 chk "WebUI: there is no switch for it" '! grep -q "stockGlobalToggle" "$H"'

@@ -13,7 +13,6 @@ Still stuck? Turn on the debug log (Settings > Debug Logging), reboot, do what w
 | [ADD-01 to ADD-08](#add-01) | Installing the Oh My Keymint WebUI addon (Home > Recommended modules) |
 | [SET-01 to SET-06](#set-01) | Saving settings, the app list, Hot Apply and backups |
 | [LOG-01 to LOG-03](#log-01) | Debug log and Report Issue |
-| [DEV-01](#dev-01) | Developer option |
 
 ## Status banner (RKP)
 
@@ -128,8 +127,3 @@ Opens: [Remote Key Provisioning](https://source.android.com/docs/core/ota/modula
 
 ### LOG-03
 **The log could not be copied.** Your WebUI does not allow the clipboard. The log file is `/data/adb/rkp_mfr_auto.log`.
-
-## Developer option (DEV)
-
-### DEV-01
-**The log could not be saved to Download.** The message shows why. Unlock the phone once after boot (shared storage is not ready before that) and check there is free space, then try again.

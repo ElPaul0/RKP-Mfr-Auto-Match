@@ -33,3 +33,5 @@ Native-only module using the Zygisk Next API (`zn_module`) for Zygisk Next, NyaZ
 ## 6. Keep up with detector changes (ongoing)
 
 Duck Detector already has an RKP manufacturer check. Google could tighten RKP metadata checks later too. I'll adjust when something changes, the debug log helps a lot here.
+
+Working on the module itself? See the [maintainer notes](dev/README.md).
