@@ -929,6 +929,17 @@
         <div id="stockNote" class="setting-desc" style="display:none;margin-top:10px;" data-i18n="props.stockNote">ro.product.manufacturer is left as it is on this phone: its own camera stops working with another value. Apps still get the keybox manufacturer.</div>
       </div>
 
+      <div class="card">
+        <div class="card-title" data-i18n="card.log">Last Boot / Apply Log</div>
+        <div class="log-box" id="bootLog">-</div>
+      </div>
+    </section>
+
+    <!-- DIAGNOSTICS TAB: developers only. Its nav button stays hidden until the developer option is unlocked (5 taps
+         on the Home status banner, not saved). The read-only Props Health Check lives here and no longer on Home:
+         for everyone else it was noise when consistent and confusing when it said "mismatch, expected". A real
+         problem (another module changing the props afterwards) is shown on Home under possible conflicts. -->
+    <section id="tab-diag" class="tab-panel">
       <div class="card" id="healthCard">
         <div class="card-header">
           <div class="card-title" data-i18n="card.health">Props Health Check</div>
@@ -936,11 +947,6 @@
         </div>
         <div id="healthSummary" class="setting-desc" style="margin-bottom:10px;"></div>
         <div id="healthList" class="app-list"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-title" data-i18n="card.log">Last Boot / Apply Log</div>
-        <div class="log-box" id="bootLog">-</div>
       </div>
     </section>
 
@@ -1162,6 +1168,12 @@
         </svg>
         <span data-i18n="nav.settings">Settings</span>
       </button>
+      <button type="button" class="nav-btn" data-tab="diag" id="navDiag" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12h4l3-8 4 16 3-8h4" />
+        </svg>
+        <span data-i18n="nav.diag">Diagnostics</span>
+      </button>
     </div>
   </nav>
 
@@ -1308,7 +1320,7 @@
       "rec.installing": "Downloading and installing...",
       "rec.done": "Installed. Close and reopen the manager, then pull down on the Modules page to refresh",
       "rec.failed": "Could not install ({why}); nothing was changed. You can still get it from the GitHub releases page",
-      "dev.on": "Developer option enabled: the log tools are in Settings > Debug Logging",
+      "dev.on": "Developer option enabled: the log tools are in Settings > Debug Logging, and there is a Diagnostics tab",
       "dev.already": "Developer option already enabled",
       "dev.title": "Developer option",
       "dev.desc": "Log viewer, Export, Copy, Clear, and Save log to Download (one text file with timings of opening this WebUI and of each check, the full diagnostic log, the last boot log, the updater output, and filtered logcat since boot; never keybox contents). Everyone else reports with Report Issue.",
@@ -1488,6 +1500,7 @@
       "nav.home": "Home",
       "nav.apps": "Apps",
       "nav.settings": "Settings",
+      "nav.diag": "Diagnostics",
       "toast.theme": "Theme updated. No reboot required.",
       "toast.savedReboot": "Saved. Waiting for reboot to take effect.",
       "toast.saveFailed": "Failed to save setting.",
@@ -1609,7 +1622,7 @@
       "rec.installing": "正在下载并安装……",
       "rec.done": "已安装。请关闭并重新打开管理器，然后在模块页下拉刷新",
       "rec.failed": "无法安装（{why}），未更改任何内容。你仍可从 GitHub 发布页获取",
-      "dev.on": "开发者选项已开启：日志工具位于 设置 > 调试日志",
+      "dev.on": "开发者选项已开启：日志工具位于 设置 > 调试日志，并新增“诊断”标签页",
       "dev.already": "开发者选项已开启",
       "dev.title": "开发者选项",
       "dev.desc": "日志查看、导出、复制、清除，以及“保存日志到 Download”（一个文本文件，包含打开本 WebUI 和各项检查的耗时、完整诊断日志、上次开机日志、更新器输出，以及开机以来过滤后的 logcat；不含 keybox 内容）。其他用户请使用“反馈问题”。",
@@ -1789,6 +1802,7 @@
       "nav.home": "首页",
       "nav.apps": "应用",
       "nav.settings": "设置",
+      "nav.diag": "诊断",
       "toast.theme": "主题已更新，无需重启。",
       "toast.savedReboot": "已保存，重启后生效。",
       "toast.saveFailed": "保存设置失败。",
@@ -3089,11 +3103,13 @@
   }
   // ---- Developer option (hidden), as in bindhosts: tap the status banner on Home 5 times within 2 seconds.
   // Not saved: it lasts until the WebUI is closed. It shows the log viewer, Export, Copy, Clear and "Save log to Download"
-  // (greyed out until the debug log is on) in Settings > Debug Logging. Everyone else reports through Report Issue.
+  // (greyed out until the debug log is on) in Settings > Debug Logging, and a fourth tab, Diagnostics, with the Props
+  // Health Check. Everyone else reports through Report Issue.
   var devUnlocked = false, devTaps = 0, devTimer = null, devBusy = false;
   function syncDevUi() {
     var on = !!document.getElementById("debugLogToggle").checked;
     document.getElementById("devBox").style.display = devUnlocked ? "block" : "none";
+    document.getElementById("navDiag").style.display = devUnlocked ? "" : "none";   // the Diagnostics tab
     var b = document.getElementById("devSaveBtn");
     b.classList.toggle("locked", !on || devBusy);
     b.setAttribute("aria-disabled", on ? "false" : "true");
