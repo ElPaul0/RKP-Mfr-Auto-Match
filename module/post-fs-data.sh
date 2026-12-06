@@ -8,7 +8,8 @@ EXCLUDE_FILE="/data/adb/rkp_mfr_auto.exclude"
 MODE_FILE="/data/adb/rkp_mfr_auto.mode"     # "white" = whitelist mode; anything else or missing = blacklist (default)
 CAM_AUTO_FILE="/data/adb/rkp_mfr_auto.cam_auto"
 REBOOT_FLAG="/data/adb/rkp_mfr_auto.reboot"
-# Written and removed by the WebUI only (its developer option). The script just reports it in --status.
+# The WebUI's developer option: one line, until=<epoch seconds> (on for 7 days) or until=forever. Written by the
+# WebUI; --status reports it and removes it once its time is over.
 DEV_FLAG="/data/adb/rkp_mfr_auto.dev"
 DEBUG_LOG_FILE="/data/adb/rkp_mfr_auto.log"
 UPD_NOTE_FILE="/data/adb/rkp_mfr_auto.update.note"
@@ -1724,7 +1725,17 @@ if [ "$1" = "--status" ]; then
   echo "SPOOF_VENDOR_MFR=$SPOOF_VENDOR_MFR"
   echo "STOCK_GLOBAL_MFR=$STOCK_GLOBAL_MFR"
   echo "DEBUG_LOG=$DEBUG_LOG"
-  if [ -f "$DEV_FLAG" ]; then echo "DEV_OPTION=1"; else echo "DEV_OPTION=0"; fi
+  DEV_OPTION=0; DEV_UNTIL=""
+  if [ -f "$DEV_FLAG" ]; then
+    DEV_UNTIL=$(sed -n 's/^until=//p' "$DEV_FLAG" 2>/dev/null | head -n 1)
+    case "$DEV_UNTIL" in
+      forever) DEV_OPTION=1 ;;
+      ""|*[!0-9]*) DEV_UNTIL=""; rm -f "$DEV_FLAG" ;;     # not a form this version writes
+      *) if [ "$(date +%s 2>/dev/null || echo 0)" -lt "$DEV_UNTIL" ] 2>/dev/null; then DEV_OPTION=1; else DEV_UNTIL=""; rm -f "$DEV_FLAG"; fi ;;
+    esac
+  fi
+  echo "DEV_OPTION=$DEV_OPTION"
+  echo "DEV_UNTIL=$DEV_UNTIL"
   BOOT_DBG_FILE="/dev/.rkp_mfr_auto_boot_dbg"
   if [ ! -f "$BOOT_DBG_FILE" ]; then
     printf '%s\n' "$DEBUG_LOG" > "$BOOT_DBG_FILE" 2>/dev/null

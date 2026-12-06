@@ -940,6 +940,7 @@
          for everyone else it was noise when consistent and confusing when it said "mismatch, expected". A real
          problem (another module changing the props afterwards) is shown on Home under possible conflicts. -->
     <section id="tab-diag" class="tab-panel">
+      <div id="devNote" class="setting-desc" style="margin:2px 4px 12px;"></div>
       <div class="card" id="healthCard">
         <div class="card-header">
           <div class="card-title" data-i18n="card.health">Props Health Check</div>
@@ -1225,7 +1226,7 @@
 
   var SCRIPT_PATH = "/data/adb/modules/rkp_mfr_auto/post-fs-data.sh";
   var CONF_PATH = "/data/adb/rkp_mfr_auto.conf";
-  var DEV_FLAG = "/data/adb/rkp_mfr_auto.dev";   // the developer option stays on while this file exists
+  var DEV_FLAG = "/data/adb/rkp_mfr_auto.dev";   // the developer option: until=<epoch seconds> or until=forever
   var EXCLUDE_PATH = "/data/adb/rkp_mfr_auto.exclude";
   var PKG_RE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
   var CAM_AUTO_PATH = "/data/adb/rkp_mfr_auto.cam_auto";
@@ -1321,8 +1322,11 @@
       "rec.installing": "Downloading and installing...",
       "rec.done": "Installed. Close and reopen the manager, then pull down on the Modules page to refresh",
       "rec.failed": "Could not install ({why}); nothing was changed. You can still get it from the GitHub releases page",
-      "dev.on": "Developer option on, and kept: log tools in Settings > Debug Logging, plus a Diagnostics tab. The same taps turn it off.",
+      "dev.on": "Developer option on for {days} days: log tools in Settings > Debug Logging, plus a Diagnostics tab. Keep tapping to keep it for good.",
+      "dev.forever": "Developer option now stays on until you turn it off (5 taps here).",
       "dev.off": "Developer option off",
+      "dev.note.until": "Developer option: this tab and the log tools turn themselves off on {date}.",
+      "dev.note.forever": "Developer option: this tab and the log tools stay on until you turn them off.",
       "dev.title": "Developer option",
       "dev.desc": "Log viewer, Export, Copy, Clear, and Save log to Download (one text file with timings of opening this WebUI and of each check, the full diagnostic log, the last boot log, the updater output, and filtered logcat since boot; never keybox contents). Everyone else reports with Report Issue.",
       "dev.needLog": "Turn on the debug log above first. No reboot needed: the saved file also takes what the phone still has from before (filtered logcat since boot, processes, current state).",
@@ -1623,8 +1627,11 @@
       "rec.installing": "正在下载并安装……",
       "rec.done": "已安装。请关闭并重新打开管理器，然后在模块页下拉刷新",
       "rec.failed": "无法安装（{why}），未更改任何内容。你仍可从 GitHub 发布页获取",
-      "dev.on": "开发者选项已开启并会保留：日志工具位于 设置 > 调试日志，并新增“诊断”标签页。同样的点按可将其关闭。",
+      "dev.on": "开发者选项已开启 {days} 天：日志工具位于 设置 > 调试日志，并新增“诊断”标签页。继续点按可永久保留。",
+      "dev.forever": "开发者选项将一直保持开启，直到你将其关闭（在此处点按 5 次）。",
       "dev.off": "开发者选项已关闭",
+      "dev.note.until": "开发者选项：本标签页和日志工具将于 {date} 自动关闭。",
+      "dev.note.forever": "开发者选项：本标签页和日志工具会一直保留，直到你将其关闭。",
       "dev.title": "开发者选项",
       "dev.desc": "日志查看、导出、复制、清除，以及“保存日志到 Download”（一个文本文件，包含打开本 WebUI 和各项检查的耗时、完整诊断日志、上次开机日志、更新器输出，以及开机以来过滤后的 logcat；不含 keybox 内容）。其他用户请使用“反馈问题”。",
       "dev.needLog": "请先开启上面的调试日志。无需重启：保存的文件还会包含手机上仍保留的此前信息（开机以来过滤后的 logcat、进程、当前状态）。",
@@ -2357,7 +2364,7 @@
       document.getElementById("stockNote").style.display = data.STOCK_GLOBAL_MFR === "1" ? "" : "none";
       document.getElementById("bootLog").textContent = data.LAST_LOG || "-";
       document.getElementById("debugLogToggle").checked = debugLog;
-      if (data.DEV_OPTION === "1") devUnlocked = true;   // kept from an earlier visit
+      if (data.DEV_OPTION === "1") { devUnlocked = true; devUntil = data.DEV_UNTIL || ""; }   // kept from an earlier visit
       syncDebugUiState();
       syncDevUi();
       loadDebugLog();
@@ -3106,39 +3113,54 @@
     var m = new RegExp("^" + prefix + "_DETAIL=(.*)$", "m").exec(String(out || ""));
     return m ? res + ": " + m[1].slice(0, 160) : res;
   }
-  // ---- Developer option (hidden), as in bindhosts: tap the status banner on Home 5 times within 2 seconds.
-  // Saved: it stays on (DEV_FLAG, a root-only file) until the same taps turn it off again; --status reports it as
-  // DEV_OPTION. It shows the log viewer, Export, Copy, Clear and "Save log to Download" (greyed out until the debug log
+  // ---- Developer option (hidden), as in bindhosts: taps on the status banner on Home, less than 2 seconds apart.
+  //   5 taps   off -> on for DEV_DAYS days; on -> off
+  //   15 taps  (keep tapping) on for good, until it is turned off with 5 taps
+  // Saved in DEV_FLAG (a root-only file); --status reports it as DEV_OPTION / DEV_UNTIL and removes it once the days
+  // are over. It shows the log viewer, Export, Copy, Clear and "Save log to Download" (greyed out until the debug log
   // is on) in Settings > Debug Logging, and a fourth tab, Diagnostics, with the Props Health Check. Everyone else
   // reports through Report Issue. Documented in docs/dev/internals/webui/developer-option.md only, on purpose.
-  var devUnlocked = false, devTaps = 0, devTimer = null, devBusy = false;
+  var DEV_DAYS = 7, DEV_TAPS = 5, DEV_TAPS_KEEP = 15;
+  var devUnlocked = false, devUntil = "", devTaps = 0, devTimer = null, devBusy = false;
+  function devDay(sec) {
+    var d = new Date(sec * 1000);
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
   function syncDevUi() {
     var on = !!document.getElementById("debugLogToggle").checked;
     document.getElementById("devBox").style.display = devUnlocked ? "block" : "none";
     document.getElementById("navDiag").style.display = devUnlocked ? "" : "none";   // the Diagnostics tab
+    // how long it stays: said on the tab itself, so nobody is surprised when it is gone
+    document.getElementById("devNote").textContent = !devUnlocked ? "" : devUntil === "forever" ? t("dev.note.forever")
+      : /^[0-9]+$/.test(String(devUntil)) ? t("dev.note.until", { date: devDay(parseInt(devUntil, 10)) }) : "";
     var b = document.getElementById("devSaveBtn");
     b.classList.toggle("locked", !on || devBusy);
     b.setAttribute("aria-disabled", on ? "false" : "true");
     document.getElementById("devHint").style.display = on ? "none" : "block";
   }
+  function devSet(until) {   // "" = off
+    devUnlocked = until !== "";
+    devUntil = until;
+    if (until === "") ksuExec('rm -f "' + DEV_FLAG + '"');
+    else ksuExec("echo 'until=" + until + "' > \"" + DEV_FLAG + "\" && chmod 0600 \"" + DEV_FLAG + "\"");
+    if (!devUnlocked && document.getElementById("tab-diag").classList.contains("active")) switchTab("home");
+    syncDevUi();
+  }
   function devTap() {
     devTaps += 1;
     clearTimeout(devTimer);
     devTimer = setTimeout(function () { devTaps = 0; }, 2000);
-    if (devTaps < 5) return;
-    devTaps = 0;
-    if (devUnlocked) {
-      devUnlocked = false;
-      ksuExec('rm -f "' + DEV_FLAG + '"');
-      if (document.getElementById("tab-diag").classList.contains("active")) switchTab("home");
-      syncDevUi();
-      showToast(t("dev.off"));
+    if (devTaps === DEV_TAPS) {
+      if (devUnlocked) { devSet(""); showToast(t("dev.off")); return; }
+      devSet(String(Math.floor(Date.now() / 1000) + DEV_DAYS * 86400));
+      showToast(t("dev.on", { days: DEV_DAYS }), 7000);
       return;
     }
-    devUnlocked = true;
-    ksuExec('touch "' + DEV_FLAG + '" && chmod 0600 "' + DEV_FLAG + '"');
-    syncDevUi();
-    showToast(t("dev.on"));
+    if (devTaps >= DEV_TAPS_KEEP) {
+      devTaps = 0;
+      devSet("forever");
+      showToast(t("dev.forever"), 7000);
+    }
   }
   function measure(cmd) {
     var t0 = now();

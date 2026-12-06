@@ -167,14 +167,27 @@ chk "installer: the old vendor toggle is turned off" 'grep -qx "SPOOF_VENDOR_MFR
 chk "installer: a 0 stays 0" 'grep -qx "STOCK_GLOBAL_MFR=0" "$CONF"'
 chk "installer: that asks for a reboot" 'printf "%s\n" "$out" | grep -qx "NEED_REBOOT=1"'
 
-# --- the developer option of the WebUI is a flag file the script only reports
+# --- the developer option of the WebUI: a flag file with an end time, reported by --status
+DEVF="$T/data/adb/rkp_mfr_auto.dev"
 phone Xiaomi "2407FPN8EG" degas
-chk "status: DEV_OPTION=0 without the flag" 'run --status | grep -qx "DEV_OPTION=0"'
-: > "$T/data/adb/rkp_mfr_auto.dev"
-chk "status: DEV_OPTION=1 with the flag" 'run --status | grep -qx "DEV_OPTION=1"'
+chk "dev: off without the flag" 'run --status | grep -qx "DEV_OPTION=0"'
+now=$(date +%s)
+echo "until=$((now + 7 * 86400))" > "$DEVF"
+st=$(run --status)
+chk "dev: on while its 7 days run" 'printf "%s\n" "$st" | grep -qx "DEV_OPTION=1" && printf "%s\n" "$st" | grep -qx "DEV_UNTIL=$((now + 7 * 86400))" && [ -f "$DEVF" ]'
 run
-chk "a boot leaves the flag alone" '[ -f "$T/data/adb/rkp_mfr_auto.dev" ]'
-chk "uninstall removes the flag" 'grep -q "/data/adb/rkp_mfr_auto.dev" module/uninstall.sh'
+chk "dev: a boot leaves the flag alone" '[ -f "$DEVF" ]'
+echo "until=$((now - 60))" > "$DEVF"
+st=$(run --status)
+chk "dev: off once the days are over, and the flag is removed" 'printf "%s\n" "$st" | grep -qx "DEV_OPTION=0" && printf "%s\n" "$st" | grep -qx "DEV_UNTIL=" && [ ! -e "$DEVF" ]'
+echo "until=forever" > "$DEVF"
+st=$(run --status)
+chk "dev: kept for good" 'printf "%s\n" "$st" | grep -qx "DEV_OPTION=1" && printf "%s\n" "$st" | grep -qx "DEV_UNTIL=forever" && [ -f "$DEVF" ]'
+for v in "" "until=" "until=soon" "until=12x" "forever" 'until=$(id)'; do
+  printf '%s\n' "$v" > "$DEVF"
+  chk "dev: flag '$v' is not a known form: off, removed" 'run --status | grep -qx "DEV_OPTION=0" && [ ! -e "$DEVF" ]'
+done
+chk "dev: uninstall removes the flag" 'grep -q "/data/adb/rkp_mfr_auto.dev" module/uninstall.sh'
 
 # --- WebUI: no switch for it, a save keeps what the script wrote, and Home explains in both languages
 H=module/webroot/index.html

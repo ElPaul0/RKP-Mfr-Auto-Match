@@ -5,11 +5,19 @@ is why the user docs do not mention it.
 
 ## Turning it on and off
 
-Tap the status banner on **Home** 5 times within 2 seconds. A toast confirms it. The same taps turn it off again.
+All by taps on the status banner on **Home**, less than 2 seconds apart:
 
-It is kept: the WebUI writes `/data/adb/rkp_mfr_auto.dev` (root only), and `post-fs-data.sh --status` reports it as
-`DEV_OPTION=1`, so it is still on the next time the WebUI opens. Uninstalling the module removes the file. Turning on the
-debug log does not turn it on.
+| Taps | What happens |
+|---|---|
+| 5 | Off: on for 7 days. On: off. |
+| 15 (keep tapping) | On for good, until it is turned off with 5 taps. |
+
+A toast confirms each step, and the Diagnostics tab says at its top until when the option stays on.
+
+It is kept in `/data/adb/rkp_mfr_auto.dev` (root only), one line: `until=<epoch seconds>` or `until=forever`.
+`post-fs-data.sh --status` reports it as `DEV_OPTION=1` with `DEV_UNTIL=`, and removes the file once the 7 days are
+over or when the line is not one of those two forms. Uninstalling the module removes the file. Turning on the debug log
+does not turn the option on.
 
 ## What it shows
 
