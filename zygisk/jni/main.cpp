@@ -20,10 +20,6 @@
 
 #include "zygisk.hpp"
 
-// Re-maps the property area in-process after the overlay is bind-mounted
-// (bionic ResetAccess). Exported by libc; declared here in case the header omits it.
-extern "C" int __system_properties_init(void);
-
 namespace {
 
 // --- Per-app manufacturer overlay (stock-global mode, detector apps) ---------
@@ -43,6 +39,16 @@ constexpr size_t kMaxArea = 2u * 1024u * 1024u;
 static const char* kOvlDir = "/dev/rkp_mfr_auto";
 static const char* kOvlFile = "/dev/rkp_mfr_auto/build_prop";
 static const char* kTargetProp = "ro.product.manufacturer";
+
+// __system_properties_init() re-maps the property area (bionic ResetAccess) after
+// the overlay file is bind-mounted, so libc stops returning the value inherited
+// from zygote. It is not in the NDK's libc stub, so resolve it at runtime via
+// dlsym instead of linking it directly; if the device's libc does not expose it,
+// the overlay is skipped and the module falls back to the Java spoof.
+using reinit_fn = int (*)();
+static reinit_fn reinit_props_fn() {
+    return reinterpret_cast<reinit_fn>(dlsym(RTLD_DEFAULT, "__system_properties_init"));
+}
 
 static uint32_t rd32(const uint8_t* b, size_t o) {
     return (uint32_t)b[o] | ((uint32_t)b[o + 1] << 8) | ((uint32_t)b[o + 2] << 16) |
@@ -295,6 +301,7 @@ static char g_cached_mfr[kPropValueMax] = {0};
 // Companion side: ensure the cached file exists for `mfr`, then bind-mount it
 // into the app's own mount namespace. Returns true only if the mount landed.
 static bool do_overlay(pid_t app, const char* mfr) {
+    if (!reinit_props_fn()) return false;  // no in-process re-map -> fall back to Java spoof
     if (!g_ctx_tried) {
         g_ctx_tried = true;
         g_ctx_ok = resolve_ctx(g_ctx, sizeof g_ctx);
@@ -774,8 +781,10 @@ public:
             // The companion already bind-mounted the patched build_prop into this
             // app's own mount namespace; re-map the property area in-process so
             // libc, getprop and any fresh mmap all read the overlaid manufacturer.
-            // postAppSpecialize still sets the Java Build fields (cached from zygote).
-            __system_properties_init();
+            // (Resolved at runtime; the companion only returns ACTION_OVERLAY when it
+            // is available.) postAppSpecialize still sets the Java Build fields.
+            ovl::reinit_fn reinit = ovl::reinit_props_fn();
+            if (reinit) reinit();
         }
         if (action_ == ACTION_STEALTH_JAVA || action_ == ACTION_STEALTH_SPOOF ||
             action_ == ACTION_OVERLAY) {
