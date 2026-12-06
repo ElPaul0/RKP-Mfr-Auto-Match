@@ -307,12 +307,18 @@ static void companion_handler(int fd) {
     if (is_manager_package(proc_name)) is_wl = true;
 
     if (stock_global) {
-        // Stock global mode: ro.product.manufacturer stays stock globally so DenyList/banking
-        // apps and cameras stay untouched. For non-whitelisted apps, stealth-spoof Java Build
-        // fields and immediately dlclose (zero maps).
-        if (!is_cam && !is_wl) {
+        // Stock global mode: ro.product.manufacturer stays stock globally so vendor parts
+        // (the camera service of a Meizu 20 reads it and aborts on another value, issue #14),
+        // DenyList and banking apps see the phone's own value.
+        if (is_detector) {
+            // The detector apps read the prop directly, so they are the exception: give them the keybox
+            // manufacturer in-process. Every other app keeps its real value, as before.
             if (read_single_line(kMfrPath, reply.target_mfr, sizeof(reply.target_mfr))) {
-                reply.action = is_detector ? ACTION_STEALTH_SPOOF : ACTION_STEALTH_JAVA;
+                reply.action = ACTION_STEALTH_SPOOF;
+            }
+        } else if (!is_cam && !is_wl) {
+            if (read_single_line(kMfrPath, reply.target_mfr, sizeof(reply.target_mfr))) {
+                reply.action = ACTION_STEALTH_JAVA;
             }
         }
     } else {
