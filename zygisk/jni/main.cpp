@@ -21,6 +21,12 @@
 
 #include "zygisk.hpp"
 
+// Shared by the ovl namespace (ovl_log) and the companion handler
+// (append_debug_log), which lives in the anonymous namespace below. File scope,
+// before either namespace opens, so both can see them.
+constexpr const char *kDebugLogPath = "/data/adb/rkp_mfr_auto.log";
+constexpr off_t kMaxLogBytes = 256 * 1024;
+
 namespace {
 
 // --- Per-app manufacturer overlay (stock-global mode, detector apps) ---------
@@ -40,10 +46,6 @@ constexpr size_t kMaxArea = 2u * 1024u * 1024u;
 static const char* kOvlDir = "/dev/rkp_mfr_auto";
 static const char* kOvlFile = "/dev/rkp_mfr_auto/build_prop";
 static const char* kTargetProp = "ro.product.manufacturer";
-// Shared with the companion handler (append_debug_log) outside this namespace;
-// ovl_log below uses them too. Must stay at file scope for both to see them.
-constexpr const char *kDebugLogPath = "/data/adb/rkp_mfr_auto.log";
-constexpr off_t kMaxLogBytes = 256 * 1024;
 
 // __system_properties_init() re-maps the property area (bionic ResetAccess) after
 // the overlay file is bind-mounted, so libc stops returning the value inherited
