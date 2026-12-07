@@ -62,12 +62,12 @@ desc() { sed -n 's/^description=//p' "$MOD/module.prop"; }
 phone Xiaomi "2407FPN8EG" degas
 chk "fixture: the keybox is read as RKP, manufacturer Google" 'run --status | grep -qx "RKP_MFR=Google"'
 
-# --- any other phone: as before
-phone Xiaomi "2407FPN8EG" degas
+# --- a phone outside the known camera-HAL vendors: as before
+phone Sony "XQ-BC82" a53
 run
 chk "other phone: ro.product.manufacturer is set to the keybox's manufacturer" '[ "$(prop ro.product.manufacturer)" = Google ]'
 chk "other phone: manufacturer_for_attestation is set" '[ "$(prop ro.product.manufacturer_for_attestation)" = Google ]'
-chk "other phone: the vendor prop is left alone" '[ "$(prop ro.product.vendor.manufacturer)" = Xiaomi ]'
+chk "other phone: the vendor prop is left alone" '[ "$(prop ro.product.vendor.manufacturer)" = Sony ]'
 chk "other phone: status says STOCK_GLOBAL_MFR=0" 'run --status | grep -qx "STOCK_GLOBAL_MFR=0"'
 chk "other phone: nothing about it on the module card" 'case "$(desc)" in *"Active"*"RKP: Google"*) ! desc | grep -q "stock" ;; *) false ;; esac'
 chk "other phone: nothing about it in the boot log" '! grep -q "kept stock" "$MOD/last.log"'
@@ -127,7 +127,7 @@ chk "Meizu 22: set as on any other phone" '[ "$(prop ro.product.manufacturer)" =
 phone meizu "MEIZU 21 Pro" meizu21pro
 run
 chk "Meizu 21 Pro: set as on any other phone" '[ "$(prop ro.product.manufacturer)" = Google ]'
-phone Xiaomi "MEIZU 20" meizu20
+phone Sony "MEIZU 20" meizu20
 run
 chk "the model name on another maker's phone: set" '[ "$(prop ro.product.manufacturer)" = Google ]'
 # the vendor props decide: this module (and most spoofing) never touches them
@@ -137,7 +137,7 @@ run
 chk "Meizu 20 with brand and model spoofed by another module: still left alone" '! wrote ro.product.manufacturer'
 
 # --- it is not a user setting: a hand-edited file is put right at boot, both ways
-phone Xiaomi "2407FPN8EG" degas
+phone Sony "XQ-BC82" a53
 printf 'SPOOF_VENDOR_MFR=1\nSTOCK_GLOBAL_MFR=1\nDEBUG_LOG=1\n' > "$CONF"
 run --status >/dev/null
 chk "other phone, file says 1: a status run does not rewrite the file" 'grep -qx "STOCK_GLOBAL_MFR=1" "$CONF" && grep -qx "SPOOF_VENDOR_MFR=1" "$CONF"'
@@ -192,7 +192,10 @@ chk "dev: uninstall removes the flag" 'grep -q "/data/adb/rkp_mfr_auto.dev" modu
 # --- WebUI: no switch for it, a save keeps what the script wrote, and Home explains in both languages
 H=module/webroot/index.html
 chk "WebUI: there is no switch for it" '! grep -q "stockGlobalToggle" "$H"'
-chk "WebUI: a save keeps the value in the file" 'grep -q "grep -q \"^STOCK_GLOBAL_MFR=1\"" "$H" && ! grep -q "var stockGlobal = \"0\"" "$H"'
+# The save re-derives STOCK_GLOBAL_MFR from the phone (needs_stock_global) instead of trusting the
+# old file: the script's own reset check runs before the save, so a stale 0 written here would stick
+# and re-break the camera (issue #14). The vendor list must stay in sync with post-fs-data.sh.
+chk "WebUI: a save re-derives the value from the phone" 'grep -q "ro.product.vendor.manufacturer" "$H" && grep -q "xiaomi|redmi|poco|oppo|oneplus|realme|vivo|iqoo|samsung|huawei|honor) _sg=1" "$H" && ! grep -q "var stockGlobal = \"0\"" "$H"'
 chk "WebUI: the Home line has English and Chinese text" '[ "$(grep -c "^ *\"props.stockNote\": " "$H")" = 2 ] && grep -q "id=\"stockNote\"" "$H"'
 
 [ "$fail" = 0 ] && echo "ALL OK" || { echo "SOME FAILED"; exit 1; }

@@ -2621,10 +2621,16 @@
 
   function writeConfig(markReboot) {
     // The vendor toggle is hidden and forced off in post-fs-data.sh. STOCK_GLOBAL_MFR is not a setting: the
-    // script sets it from the phone model (needs_stock_global), so a save here keeps what the file says.
+    // script sets it from the phone (needs_stock_global). Re-derive it here the same way, because the
+    // script's own reset check runs before this save and would never see a stale 0 we write (issue #14:
+    // a stock-global phone would lose the mode after one Settings save, and its camera would crash again).
     var spoofVendor = "0";
     var debugLog = document.getElementById("debugLogToggle").checked ? "1" : "0";
-    var cmd = bkSave("conf") + '_sg=0; grep -q "^STOCK_GLOBAL_MFR=1" "' + CONF_PATH + '" 2>/dev/null && _sg=1; ' +
+    var cmd = bkSave("conf") +
+      '_sg=0; _v=$(getprop ro.product.vendor.manufacturer 2>/dev/null); [ -n "$_v" ] || _v=$(getprop ro.product.brand 2>/dev/null); ' +
+      'case "$(printf \'%s\' "$_v" | tr A-Z a-z)" in meizu) for _p in ro.product.vendor.model ro.product.model ro.product.system.model ro.product.vendor.device ro.product.device ro.product.name; do ' +
+      'case "$(getprop "$_p" 2>/dev/null | tr A-Z a-z)" in "meizu 20"*|meizu20*|meizu_20*) _sg=1; break 2;; esac; done;; ' +
+      'xiaomi|redmi|poco|oppo|oneplus|realme|vivo|iqoo|samsung|huawei|honor) _sg=1;; esac; ' +
       "printf 'SPOOF_VENDOR_MFR=%s\\nSTOCK_GLOBAL_MFR=%s\\nDEBUG_LOG=%s\\n' '" +
       spoofVendor + "' \"$_sg\" '" + debugLog + "' > \"" + CONF_PATH +
       "\" && chmod 0644 \"" + CONF_PATH + "\" 2>/dev/null";
