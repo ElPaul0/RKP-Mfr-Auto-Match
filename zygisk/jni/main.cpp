@@ -40,6 +40,10 @@ static const char* kOvlDir = "/dev/rkp_mfr_auto";
 static const char* kOvlFile = "/dev/rkp_mfr_auto/build_prop";
 static const char* kTargetProp = "ro.product.manufacturer";
 
+constexpr const char *kDebugLogPath = "/data/adb/rkp_mfr_auto.log";
+constexpr off_t kMaxLogBytes = 256 * 1024;
+
+
 // __system_properties_init() re-maps the property area (bionic ResetAccess) after
 // the overlay file is bind-mounted, so libc stops returning the value inherited
 // from zygote. It is not in the NDK's libc stub, so resolve it at runtime via
@@ -298,28 +302,65 @@ static bool g_ctx_ok = false;
 static bool g_ctx_tried = false;
 static char g_cached_mfr[kPropValueMax] = {0};
 
+// One line per failed step into the module debug log (only written when DEBUG_LOG=1),
+// so a fallback to the Java spoof on a real device can be traced to the step that
+// refused it. The companion runs as the manager's uid, which owns the log file.
+static void ovl_log(const char* step) {
+    FILE* lf = fopen(kDebugLogPath, "a");
+    if (!lf) return;
+    time_t now = time(nullptr);
+    struct tm tm_buf{};
+    localtime_r(&now, &tm_buf);
+    char ts[32] = {0};
+    strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", &tm_buf);
+    fprintf(lf, "[%s] [zygisk] ovl: %s\n", ts, step);
+    fclose(lf);
+    chmod(kDebugLogPath, 0644);
+}
+
 // Companion side: ensure the cached file exists for `mfr`, then bind-mount it
 // into the app's own mount namespace. Returns true only if the mount landed.
 static bool do_overlay(pid_t app, const char* mfr) {
-    if (!reinit_props_fn()) return false;  // no in-process re-map -> fall back to Java spoof
+    if (!reinit_props_fn()) {
+        ovl_log("no __system_properties_init in libc -> java spoof");
+        return false;  // no in-process re-map -> fall back to Java spoof
+    }
     if (!g_ctx_tried) {
         g_ctx_tried = true;
         g_ctx_ok = resolve_ctx(g_ctx, sizeof g_ctx);
+        if (!g_ctx_ok) ovl_log("no prop area holds ro.product.manufacturer -> java spoof");
     }
     if (!g_ctx_ok) return false;
     if (strcmp(g_cached_mfr, mfr) != 0) {
-        mkdir(kOvlDir, 0771);
-        if (!build_cached(g_ctx, mfr)) return false;
+        if (mkdir(kOvlDir, 0771) != 0 && errno != EEXIST) {
+            ovl_log("mkdir /dev/rkp_mfr_auto failed -> java spoof");
+            return false;
+        }
+        if (!build_cached(g_ctx, mfr)) {
+            ovl_log("build cached overlay failed -> java spoof");
+            return false;
+        }
         strncpy(g_cached_mfr, mfr, sizeof g_cached_mfr - 1);
         g_cached_mfr[sizeof g_cached_mfr - 1] = '\0';
     }
     pid_t zy = find_zygote();
     ino_t zyg = (zy > 0) ? ns_ino(zy) : 0;
     pid_t c = fork();
-    if (c < 0) return false;
+    if (c < 0) {
+        ovl_log("fork failed -> java spoof");
+        return false;
+    }
     if (c == 0) _exit(child_mount(app, kOvlFile, g_ctx, zyg));
     int st = 0;
-    if (waitpid(c, &st, 0) < 0) return false;
+    if (waitpid(c, &st, 0) < 0) {
+        ovl_log("waitpid failed -> java spoof");
+        return false;
+    }
+    if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) {
+        char buf[128];
+        snprintf(buf, sizeof buf, "mount refused (exit %d) -> java spoof", WIFEXITED(st) ? WEXITSTATUS(st) : -1);
+        ovl_log(buf);
+    }
     return WIFEXITED(st) && WEXITSTATUS(st) == 0;
 }
 
@@ -338,9 +379,6 @@ constexpr const char *kConfPath = "/data/adb/rkp_mfr_auto.conf";
 constexpr const char *kExcludePath = "/data/adb/rkp_mfr_auto.exclude";
 constexpr const char *kModePath = "/data/adb/rkp_mfr_auto.mode";
 constexpr const char *kCamAutoPath = "/data/adb/rkp_mfr_auto.cam_auto";
-constexpr const char *kDebugLogPath = "/data/adb/rkp_mfr_auto.log";
-constexpr off_t kMaxLogBytes = 256 * 1024;
-
 // Detector apps compare the RKP keybox manufacturer with Build fields. They get
 // the keybox manufacturer in-process so the comparison sees one consistent
 // value; the global attestation-ID property can then stay aligned with OMK.
