@@ -14,6 +14,7 @@
 #include <sys/system_properties.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <errno.h>
 #include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
