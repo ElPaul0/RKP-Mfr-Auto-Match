@@ -40,6 +40,10 @@ constexpr size_t kMaxArea = 2u * 1024u * 1024u;
 static const char* kOvlDir = "/dev/rkp_mfr_auto";
 static const char* kOvlFile = "/dev/rkp_mfr_auto/build_prop";
 static const char* kTargetProp = "ro.product.manufacturer";
+// Shared with the companion handler (append_debug_log) outside this namespace;
+// ovl_log below uses them too. Must stay at file scope for both to see them.
+constexpr const char *kDebugLogPath = "/data/adb/rkp_mfr_auto.log";
+constexpr off_t kMaxLogBytes = 256 * 1024;
 
 // __system_properties_init() re-maps the property area (bionic ResetAccess) after
 // the overlay file is bind-mounted, so libc stops returning the value inherited
@@ -376,10 +380,6 @@ constexpr const char *kConfPath = "/data/adb/rkp_mfr_auto.conf";
 constexpr const char *kExcludePath = "/data/adb/rkp_mfr_auto.exclude";
 constexpr const char *kModePath = "/data/adb/rkp_mfr_auto.mode";
 constexpr const char *kCamAutoPath = "/data/adb/rkp_mfr_auto.cam_auto";
-// Shared by the ovl namespace (ovl_log) and the companion handler (append_debug_log),
-// so it must stay outside namespace ovl: the companion handler lives outside it.
-constexpr const char *kDebugLogPath = "/data/adb/rkp_mfr_auto.log";
-constexpr off_t kMaxLogBytes = 256 * 1024;
 // Detector apps compare the RKP keybox manufacturer with Build fields. They get
 // the keybox manufacturer in-process so the comparison sees one consistent
 // value; the global attestation-ID property can then stay aligned with OMK.
