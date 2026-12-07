@@ -126,21 +126,24 @@ ZYGISK_BACKEND=$(detect_zygisk_backend)
 # prop and breaks on another value: the camera service of a Meizu 20 aborts, so the phone's own camera
 # closes at once (issue #14). Such a part is a native vendor process, not an app, and Zygisk never enters
 # it, so no app list can help. Like the Pixel Camera fix this is decided here, from the phone itself, with
-# no switch for the user. To add a phone: one more line in the second "case".
-# Vendor props are read first: this module never writes them.
+# no switch for the user. Matched on the vendor manufacturer prop (this module never writes it), so it is
+# automatic. Meizu is limited to the 20 family (the one with the known aborting camera HAL); the other
+# vendors are matched on all models, as their camera stacks read the prop too. To add a vendor: one more
+# word in the second "case".
 needs_stock_global() {
   _v=$(getprop ro.product.vendor.manufacturer 2>/dev/null)
   [ -n "$_v" ] || _v=$(getprop ro.product.brand 2>/dev/null)
-  case "$_v" in
-    [Mm][Ee][Ii][Zz][Uu]) ;;
+  case "$(printf '%s' "$_v" | tr 'A-Z' 'a-z')" in
+    meizu)
+      for _p in ro.product.vendor.model ro.product.model ro.product.system.model ro.product.vendor.device ro.product.device ro.product.name; do
+        case "$(getprop "$_p" 2>/dev/null | tr 'A-Z' 'a-z')" in
+          "meizu 20"*|meizu20*|meizu_20*) return 0 ;;   # Meizu 20, 20 Pro, 20 Infinity
+        esac
+      done
+      return 1 ;;
+    xiaomi|redmi|poco|oppo|oneplus|realme|vivo|iqoo|samsung|huawei|honor) return 0 ;;
     *) return 1 ;;
   esac
-  for _p in ro.product.vendor.model ro.product.model ro.product.system.model ro.product.vendor.device ro.product.device ro.product.name; do
-    case "$(getprop "$_p" 2>/dev/null | tr 'A-Z' 'a-z')" in
-      "meizu 20"*|meizu20*|meizu_20*) return 0 ;;   # Meizu 20, 20 Pro, 20 Infinity
-    esac
-  done
-  return 1
 }
 
 # Default settings (vendor prop and debug logging off by default)
